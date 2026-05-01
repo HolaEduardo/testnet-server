@@ -15,7 +15,7 @@ export interface ILinealIdentity$Type {
   readonly deployedLinkReferences: {};
   readonly immutableReferences: {};
   readonly inputSourceName: "project/contracts/core/LinealQorum.sol";
-  readonly buildInfoId: "solc-0_8_30-5b1e782c9707627f8c113ccc53cb938ca187b282";
+  readonly buildInfoId: "solc-0_8_30-e38bd0f528741e77a9276d287f275bbb3d9fb47d";
 };
 
 export interface LinealQorum$Type {
@@ -29,7 +29,7 @@ export interface LinealQorum$Type {
   readonly deployedLinkReferences: {};
   readonly immutableReferences: {};
   readonly inputSourceName: "project/contracts/core/LinealQorum.sol";
-  readonly buildInfoId: "solc-0_8_30-5b1e782c9707627f8c113ccc53cb938ca187b282";
+  readonly buildInfoId: "solc-0_8_30-e38bd0f528741e77a9276d287f275bbb3d9fb47d";
 };
 
 import "hardhat/types/artifacts";
