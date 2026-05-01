@@ -1,0 +1,171 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+    toMetaMaskSmartAccount,
+    Implementation,
+} from '@metamask/smart-accounts-kit';
+import {
+    createPublicClient,
+    createWalletClient,
+    formatEther,
+    http,
+    keccak256,
+    type PublicClient,
+    toHex,
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { createBundlerClient } from 'viem/account-abstraction';
+import { baseSepolia } from 'viem/chains';
+import { Web3Auth } from '@web3auth/node-sdk';
+import { ConnectedWallet } from '../../interfaces/wallet.interface';
+
+interface Web3AuthProvider {
+    request: (params: { method: string }) => Promise<string>;
+}
+
+interface Web3AuthConnectResult {
+    provider: Web3AuthProvider;
+}
+
+@Injectable()
+export class WalletService {
+    private isInitialized = false;
+    private readonly logger = new Logger(WalletService.name);
+    private web3auth: Web3Auth;
+    private readonly VERIFIER_NAME = 'qorum';
+    private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
+    private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
+
+    constructor() {
+    }
+
+    async initializeWeb3Auth(): Promise<void> {
+        if (this.isInitialized) {
+            this.logger.log('Web3Auth already initialized');
+            return;
+        }
+
+        const jitter = Math.floor(Math.random() * 2000);
+        this.logger.log(`⏳ Waiting ${jitter}ms (jitter) to avoid collisions...`);
+        await this._delay(jitter);
+
+        try {
+            this.web3auth = new Web3Auth({
+                clientId: 'BFsWNcLGnBBS7NHMI-iFBdVuaNOEoIkNsl9YRI4E6aD02bM__Ulgl9QfoXkqnvHLBsxHj0_Rg9RKEOK94vWzDkA',
+                web3AuthNetwork: 'sapphire_devnet',
+                defaultChainId: "0x14a34"
+            });
+            this.logger.log('Initializing Web3Auth SDK...');
+            await this.web3auth.init();
+            this.logger.log('Web3Auth SDK Initialized ✅');
+            this.logger.log('Connecting to Web3Auth wallet provider...');
+            this.logger.log('Server Wallet Connection Established 🔐');
+        } catch (error) {
+            this.logger.error(`❌ Failed to initialize Web3Auth: ${error.message}`);
+            if (error.stack) this.logger.debug(error.stack);
+        }
+    }
+
+    private _delay(ms: number): Promise<void> {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
+     */
+    public async userConnectWithToken(
+        tokenId: string, isMe: boolean = false,
+    ): Promise<ConnectedWallet | any> {
+        if (!this.web3auth) {
+            throw new Error(
+                'Web3Auth not initialized. please wait for server start.',
+            );
+        }
+
+        const token = tokenId.replace("Bearer ", "");
+
+        const result = (await this.web3auth.connect({
+            authConnectionId: this.VERIFIER_NAME,
+            idToken: token as string,
+        })) as Web3AuthConnectResult;
+        const privateKeyHex = await result.provider.request({
+            method: 'private_key',
+        });
+
+        const localEoaAccount = privateKeyToAccount(`0x${privateKeyHex}`);
+        const localPublicClient = this._initCreatePublicClient();
+        const localBundlerClient = createBundlerClient({
+            client: localPublicClient,
+            transport: http(this.BUNDLER_URL),
+            chain: baseSepolia,
+        });
+        const localWalletClient = createWalletClient({
+            account: localEoaAccount,
+            chain: baseSepolia,
+            transport: http(),
+        });
+
+        const salt = keccak256(toHex(localEoaAccount.address));
+
+        const counterfactualSmartAccount = await toMetaMaskSmartAccount({
+            client: localPublicClient,
+            implementation: Implementation.Hybrid,
+            deployParams: [localEoaAccount.address, [], [], []],
+            deploySalt: salt,
+            signer: { account: localEoaAccount },
+        });
+
+        const address = counterfactualSmartAccount.address;
+
+        const code = (await localPublicClient.getCode({
+            address: address,
+        })) as `0x${string}`;
+
+        const isCurrentlyDeployed = code && code !== '0x';
+
+        let finalSmartAccount;
+        if (isCurrentlyDeployed) {
+            finalSmartAccount = await toMetaMaskSmartAccount({
+                client: localPublicClient,
+                implementation: Implementation.Hybrid,
+                address: address,
+                signer: { account: localEoaAccount },
+            });
+        } else {
+            finalSmartAccount = counterfactualSmartAccount;
+        }
+
+        const balance = await localPublicClient.getBalance({ address });
+        const ethBalance = formatEther(balance);
+        this.logger.log(`User Balance (Token): ${ethBalance} ETH`);
+
+        const connectedWallet: ConnectedWallet = {
+            isDeployed: isCurrentlyDeployed,
+            exists: true,
+            smartAccount: finalSmartAccount,
+            publicClient: localPublicClient,
+            bundlerClient: localBundlerClient,
+            walletClient: localWalletClient,
+            eoaAccount: localEoaAccount,
+            eoaAddress: localEoaAccount.address,
+            smartAccountAddress: finalSmartAccount.address,
+            ethBalance: ethBalance,
+        };
+        if (isMe) {
+            return {
+                isDeployed: isCurrentlyDeployed,
+                exists: true,
+                eoaAddress: localEoaAccount.address,
+                smartAccountAddress: finalSmartAccount.address,
+                ethBalance: ethBalance,
+            };
+        }
+        return connectedWallet;
+    }
+
+    private _initCreatePublicClient() {
+        return createPublicClient({
+            chain: baseSepolia,
+            transport: http(),
+        }) as PublicClient;
+    }
+}

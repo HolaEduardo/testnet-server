@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.10;
+
+import "../governance/MultiSigBase.sol";
+import "../governance/RolesContract.txt";
+
+/**
+ * @title NetWorkTransferContract
+ * @notice Contrato para el registro de transferencias interbancarias dentro de la red Quorum.
+ * Estas transferencias no mueven criptoactivos (ETH/Tokens), sino que sirven como un ledger
+ * compartido de transacciones fiat liquidadas fuera de la cadena.
+ */
+contract NetWorkTransferContract is MultiSigBase {
+
+    struct BankTransfer {
+        uint256 amount;       // Monto de la transferencia (simulado)
+        bytes32 referenceHash;    // Hash de referencia bancaria o ID de transacción externa
+        uint256 timestamp;    // Fecha de registro en el Quorum
+        address authorizedBy; // Entidad que inició el registro
+    }
+
+    // Mapeo detallado por entidad (opcional, para saldos consolidados simulados)
+    struct EntityState {
+        uint256 totalReceived;
+        bytes32 lastOperationHash;
+    }
+
+    // Historial global de transferencias de la red
+    BankTransfer[] public transferHistory;
+
+    // Estado financiero simulado de cada dirección participante
+    mapping(address => EntityState) public entityStates;
+
+    // Referencia al contrato de roles
+    RolesContract public rolesContract;
+
+    event NetworkTransferLogged(
+        address indexed to,
+        uint256 amount,
+        bytes32 indexed referenceHash,
+        bytes32 txHash
+    );
+
+    constructor(
+        address[] memory _signers,
+        uint256 _required,
+        address _guardian,
+        address _rolesContract
+    ) MultiSigBase(_signers, _required, _guardian) {
+        rolesContract = RolesContract(_rolesContract);
+    }
+
+    /**
+     * @notice Registra una transferencia bancaria en el libro distribuido.
+     * Requiere el consenso MultiSig Post-Cuántico Y que el ejecutor sea un Liquidador.
+     */
+    function logTransfer(
+        address _to,
+        uint256 _amount,
+        bytes32 _referenceHash,
+        string memory _secret
+    ) external onlySigner {
+        bytes32 txHash = keccak256(abi.encodePacked(
+            "logTransfer",
+            _to,
+            _amount,
+            _referenceHash,
+            actionNonce["logTransfer"]
+        ));
+
+        // Validación Post-Cuántica
+        if (_confirmActionQuantum(txHash, "logTransfer", _secret)) {
+            // SEGUNDA CAPA: Nada se ejecuta solo.
+            // Validamos que quien finaliza la acción tenga el rol de SETTLEMENT.
+            require(rolesContract.checkRole(msg.sender, rolesContract.ROLE_SETTLEMENT()), "Roles: No tienes nivel de settlement");
+
+            // Guardamos en el historial
+            transferHistory.push(BankTransfer({
+                amount: _amount,
+                referenceHash: _referenceHash,
+                timestamp: block.timestamp,
+                authorizedBy: msg.sender
+            }));
+
+            // Actualizamos el estado de la entidad receptora
+            entityStates[_to].totalReceived += _amount;
+            entityStates[_to].lastOperationHash = _referenceHash;
+
+            emit NetworkTransferLogged(_to, _amount, _referenceHash, txHash);
+        }
+    }
+
+    /**
+     * @notice Obtiene el número total de transacciones registradas.
+     */
+    function getTransferCount() external view returns (uint256) {
+        return transferHistory.length;
+    }
+
+    /**
+     * @notice Configura el número de firmas requeridas para acciones administrativas.
+     */
+    function setRequiredSignatures(uint256 _required) external onlySigner {
+        require(_required > 0 && _required <= signers.length, "NetworkTransfer: invalid threshold");
+
+        bytes32 txHash = keccak256(abi.encodePacked(
+            "setRequiredSignatures",
+            _required,
+            actionNonce["setRequiredSignatures"]
+        ));
+
+        if (_confirmAction(txHash, "setRequiredSignatures")) {
+            requiredSignatures = _required;
+        }
+    }
+}

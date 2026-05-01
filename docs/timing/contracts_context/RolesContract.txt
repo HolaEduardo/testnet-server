@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import "./MultiSigBase.sol";
+
+/**
+ * @title RolesContract
+ * @author RAJAH-0
+ * @notice Diccionario técnico de identidades institucionales.
+ * Permite validar el rol de un sender después del consenso MultiSig.
+ */
+contract RolesContract is MultiSigBase {
+
+    // --- Identificadores de Roles Técnicos ---
+    // No otorgan poder por sí mismos, son etiquetas para validación de funciones.
+    bytes32 public constant ROLE_ADMIN = keccak256("ROLE_ADMIN");
+    bytes32 public constant ROLE_TRADER = keccak256("ROLE_TRADER");
+    bytes32 public constant ROLE_SYSTEM = keccak256("ROLE_SYSTEM");
+    bytes32 public constant ROLE_AUDITOR = keccak256("ROLE_AUDITOR");
+    bytes32 public constant ROLE_SETTLEMENT = keccak256("ROLE_SETTLEMENT");
+
+    struct Participant {
+        bytes32 role;
+        bytes32 groupId;
+        bool isActive;
+    }
+
+    mapping(address => Participant) public participants;
+
+    event ParticipantSet(address indexed wallet, bytes32 role, bytes32 groupId);
+
+    constructor(
+        address[] memory _signers,
+        uint256 _required,
+        address _guardian
+    ) MultiSigBase(_signers, _required, _guardian) {}
+
+    /**
+     * @notice Mapea una wallet a un rol y grupo. Requiere MultiSig + Secreto.
+     */
+    function setParticipant(
+        address _wallet,
+        bytes32 _role,
+        bytes32 _groupId,
+        bool _isActive,
+        string memory _secret
+    ) external onlySigner {
+        bytes32 txHash = keccak256(abi.encodePacked(
+            "setParticipant",
+            _wallet,
+            _role,
+            _groupId,
+            _isActive,
+            actionNonce["setParticipant"]
+        ));
+
+        if (_confirmActionQuantum(txHash, "setParticipant", _secret)) {
+            participants[_wallet] = Participant(_role, _groupId, _isActive);
+            emit ParticipantSet(_wallet, _role, _groupId);
+        }
+    }
+
+    /**
+     * @notice Función de validación interna para otros contratos.
+     * Verifica si la wallet tiene el rol activo necesario para ejecutar una acción.
+     */
+    function checkRole(address _wallet, bytes32 _requiredRole) external view returns (bool) {
+        return (participants[_wallet].isActive && participants[_wallet].role == _requiredRole);
+    }
+}
