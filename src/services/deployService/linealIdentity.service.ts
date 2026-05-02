@@ -152,6 +152,7 @@ export class LinealIdentityService {
     const code = await wallet.publicClient.getBytecode({
       address: identityContract.address as `0x${string}`,
     });
+    console.log(code);
     if (code && code !== '0x') {
       return this.serializeBigInt({
         status: 'already_deployed',
