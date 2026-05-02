@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Abi, type Hex } from 'viem';
+import { type Abi, type Hex, encodeAbiParameters, keccak256, toHex } from 'viem';
 import ArtifactsService from '../artifactServices/artifacts.service';
 import DeployService from './deploy.service';
 import { SignerService } from '../signingServices/signer.service';
@@ -94,24 +94,90 @@ export class LinealIdentityService {
 
     if (!factoryDeployed) {
       this.logger.log(`Desplegando LinealIdentityFactory via Deployer: ${linealDeployerAddress}`);
-      const factoryResult = await this.signerService.executeUserOp(wallet, {
-        calls: [{
-          to: linealDeployerAddress,
-          abi: this.deployArtifact.abi as Abi,
-          functionName: 'deploy',
-          args: [factoryContract.bytecode, factoryContract.salt],
-        }],
-        operationName: 'DeployLinealIdentityFactory',
-      });
-      return this.serializeBigInt({
-        status: 'executing',
-        contract: 'LinealIdentityFactory',
-        address: factoryContract.address,
-        userOpHash: factoryResult.userOperationHash,
-        transactionHash: factoryResult.transactionHash,
-        signers: { machines, institutions, operators },
-        requiredSignatures,
-      });
+      try {
+        const factoryResult = await this.signerService.executeUserOp(wallet, {
+          calls: [{
+            to: linealDeployerAddress,
+            abi: this.deployArtifact.abi as Abi,
+            functionName: 'deploy',
+            args: [factoryContract.bytecode, factoryContract.salt],
+          }],
+          operationName: 'DeployLinealIdentityFactory',
+        });
+        return this.serializeBigInt({
+          status: 'executing',
+          contract: 'LinealIdentityFactory',
+          address: factoryContract.address,
+          userOpHash: factoryResult.userOperationHash,
+          transactionHash: factoryResult.transactionHash,
+          signers: { machines, institutions, operators },
+          requiredSignatures,
+        });
+      } catch (error: any) {
+        const errorMessage = error.message || '';
+        if (errorMessage.includes('already confirmed')) {
+          this.logger.warn(`LinealIdentityFactory: Firma ya registrada para el Smart Account actual.`);
+          
+          // Diagnóstico de Quórum
+          try {
+            const nonce = await wallet.publicClient.readContract({
+              address: linealDeployerAddress,
+              abi: this.deployArtifact.abi as Abi,
+              functionName: 'actionNonce',
+              args: ['deploy'],
+            }) as bigint;
+
+            const chainId = await wallet.publicClient.getChainId();
+            const actionTypeHash = keccak256(toHex('deploy'));
+            const bytecodeHash = keccak256(factoryContract.bytecode);
+            
+            const txHash = keccak256(
+              encodeAbiParameters(
+                [
+                  { type: 'bytes32' }, // actionType
+                  { type: 'bytes32' }, // bytecode
+                  { type: 'bytes32' }, // salt
+                  { type: 'address' }, // this
+                  { type: 'uint256' }, // chainid
+                  { type: 'uint256' }, // nonce
+                ],
+                [
+                  actionTypeHash,
+                  bytecodeHash,
+                  factoryContract.salt,
+                  linealDeployerAddress,
+                  BigInt(chainId),
+                  nonce,
+                ]
+              )
+            );
+
+            const [mConf, iConf, hConf, mReq, iReq, hReq] = await Promise.all([
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'machineConfirmations', args: [txHash] }),
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'institutionConfirmations', args: [txHash] }),
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'humanConfirmations', args: [txHash] }),
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'requiredMachines' }),
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'requiredInstitutions' }),
+              wallet.publicClient.readContract({ address: linealDeployerAddress, abi: this.deployArtifact.abi as Abi, functionName: 'requiredHumans' }),
+            ]);
+
+            this.logger.log(`Estado del Quórum para ${txHash}: Máquinas: ${mConf}/${mReq}, Inst: ${iConf}/${iReq}, Humanos: ${hConf}/${hReq}`);
+            
+            return this.serializeBigInt({
+              status: 'pending_quorum',
+              txHash,
+              diagnostics: {
+                confirmations: { machines: mConf, institutions: iConf, humans: hConf },
+                required: { machines: mReq, institutions: iReq, humans: hReq },
+              },
+              message: 'Tu firma ya está registrada, pero el quórum global no se ha alcanzado.',
+            });
+          } catch (diagError) {
+            this.logger.error(`Error en diagnóstico de quórum: ${diagError.message}`);
+          }
+        }
+        throw error;
+      }
     }
 
     // Factory ya desplegada
@@ -163,26 +229,91 @@ export class LinealIdentityService {
     }
 
     this.logger.log(`Desplegando LinealIdentity via Factory: ${factoryAddress}`);
-    const result = await this.signerService.executeUserOp(wallet, {
-      calls: [{
-        to: factoryAddress,
-        abi: this.factoryArtifact.abi as Abi,
-        functionName: 'createIdentitySystem',
-        args: [identityContract.salt, identityContract.bytecode],
-      }],
-      operationName: 'CreateLinealIdentity',
-    });
+    try {
+      const result = await this.signerService.executeUserOp(wallet, {
+        calls: [{
+          to: factoryAddress,
+          abi: this.factoryArtifact.abi as Abi,
+          functionName: 'createIdentitySystem',
+          args: [identityContract.salt, identityContract.bytecode],
+        }],
+        operationName: 'CreateLinealIdentity',
+      });
 
-    return this.serializeBigInt({
-      status: 'executing',
-      contract: 'LinealIdentity',
-      address: identityContract.address,
-      factoryAddress,
-      userOpHash: result.userOperationHash,
-      transactionHash: result.transactionHash,
-      signers: { machines, institutions, operators },
-      requiredSignatures,
-    });
+      return this.serializeBigInt({
+        status: 'executing',
+        contract: 'LinealIdentity',
+        address: identityContract.address,
+        factoryAddress,
+        userOpHash: result.userOperationHash,
+        transactionHash: result.transactionHash,
+        signers: { machines, institutions, operators },
+        requiredSignatures,
+      });
+    } catch (error: any) {
+      const errorMessage = error.message || '';
+      if (errorMessage.includes('already confirmed')) {
+        this.logger.warn(`LinealIdentity: Firma ya registrada para el Smart Account actual.`);
+        
+        try {
+          // El hash en la Factory se calcula diferente (createIdentitySystem)
+          // Pero la Factory también hereda de LinealQorum
+          const nonce = await wallet.publicClient.readContract({
+            address: factoryAddress,
+            abi: this.factoryArtifact.abi as Abi,
+            functionName: 'actionNonce',
+            args: ['createIdentitySystem'],
+          }) as bigint;
+
+          const chainId = await wallet.publicClient.getChainId();
+          const actionTypeHash = keccak256(toHex('createIdentitySystem'));
+          const paramsHash = keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [identityContract.salt, identityContract.bytecode]));
+          
+          const txHash = keccak256(
+            encodeAbiParameters(
+              [
+                { type: 'bytes32' }, // actionType
+                { type: 'address' }, // this
+                { type: 'uint256' }, // chainid
+                { type: 'bytes32' }, // paramsHash
+                { type: 'uint256' }, // nonce
+              ],
+              [
+                actionTypeHash,
+                factoryAddress,
+                BigInt(chainId),
+                paramsHash,
+                nonce,
+              ]
+            )
+          );
+
+          const [mConf, iConf, hConf, mReq, iReq, hReq] = await Promise.all([
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'machineConfirmations', args: [txHash] }),
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'institutionConfirmations', args: [txHash] }),
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'humanConfirmations', args: [txHash] }),
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'requiredMachines' }),
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'requiredInstitutions' }),
+            wallet.publicClient.readContract({ address: factoryAddress, abi: this.factoryArtifact.abi as Abi, functionName: 'requiredHumans' }),
+          ]);
+
+          this.logger.log(`Estado del Quórum para ${txHash}: Máquinas: ${mConf}/${mReq}, Inst: ${iConf}/${iReq}, Humanos: ${hConf}/${hReq}`);
+          
+          return this.serializeBigInt({
+            status: 'pending_quorum',
+            txHash,
+            diagnostics: {
+              confirmations: { machines: mConf, institutions: iConf, humans: hConf },
+              required: { machines: mReq, institutions: iReq, humans: hReq },
+            },
+            message: 'Tu firma ya está registrada para crear esta identidad, pero el quórum no se ha alcanzado.',
+          });
+        } catch (diagError) {
+          this.logger.error(`Error en diagnóstico de quórum (Identity): ${diagError.message}`);
+        }
+      }
+      throw error;
+    }
   }
 }
 
