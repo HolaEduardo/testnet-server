@@ -31,6 +31,7 @@
     "@web3auth/node-sdk": "^5.0.0",
     "circomlib": "^2.0.5",
     "circomlibjs": "^0.1.7",
+    "duckduckgo-websearch": "^2.0.3",
     "express": "^5.2.1",
     "hardhat": "^3.4.1",
     "jsonwebtoken": "^9.0.3",

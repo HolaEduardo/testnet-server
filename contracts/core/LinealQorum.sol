@@ -12,10 +12,10 @@ abstract contract LinealQorum {
     uint256 public requiredMachines;
     uint256 public requiredInstitutions;
     uint256 public requiredHumans;
-    address public guardian;
     address[] public machines;
     address[] public institutions;
     address[] public humans;
+    address public guardian;
     mapping(bytes32 => mapping(address => bool)) public isConfirmed;
     mapping(bytes32 => uint256) public confirmationCount;
     mapping(bytes32 => bool) public isExecuted;

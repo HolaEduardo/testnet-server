@@ -12,6 +12,7 @@ import {WalletController} from "./controllers/walletController.controller";
 import {LinealIdentityService} from "./services/deployService/linealIdentity.service";
 import {IdentityService} from "./services/userServices/linealIdentity.service";
 import {UserController} from "./controllers/userController.controller";
+import { MessageSignerService } from './services/signingServices/messageSigner.service';
 
 @Module({
   imports: [],
@@ -31,6 +32,7 @@ import {UserController} from "./controllers/userController.controller";
     DeployService,
     DeploymentService,
     OperationSenderService,
+    MessageSignerService,
   ],
 })
 export class ApiHttpModule { }

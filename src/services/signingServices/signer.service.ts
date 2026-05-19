@@ -35,11 +35,11 @@ export class SignerService implements OnModuleInit {
     const userWallet = await this.walletService.userConnectWithToken(tokenId);
 
     if (userWallet.isDeployed) {
-      this.logger.log(`🔍 SmartAccount already deployed for user: ✅`);
+      this.logger.log(`SmartAccount already deployed for user: ok`);
       const signedMessage = await userWallet.smartAccount.signMessage({
         message: 'SmartAccount already deployed',
       });
-      this.logger.log(`📩 Signed message with SmartAccount: ${signedMessage}`);
+      this.logger.log(`Signed message with SmartAccount: ${signedMessage}`);
 
       // Usa:
       const isValid = await userWallet.publicClient.verifyMessage({
@@ -50,14 +50,14 @@ export class SignerService implements OnModuleInit {
       return { status: 'already_deployed', signedMessage: signedMessage, address: userWallet.smartAccount.address };
     }
 
-    this.logger.log(`❌ SmartAccount not deployed for user. Starting deployment...`, userWallet.smartAccount);
+    this.logger.log(`SmartAccount not deployed for user. Starting deployment...`, userWallet.smartAccount);
 
     const userOperationHash = await userWallet.bundlerClient.sendUserOperation({
       account: userWallet.smartAccount,
       calls: [{ to: zeroAddress }],
     })
 
-    this.logger.log(`⏳ Deploy UserOp Sent. Hash: ${userOperationHash}. Waiting...`);
+    this.logger.log(`Deploy UserOp Sent. Hash: ${userOperationHash}. Waiting...`);
     const receipt = await userWallet.bundlerClient.waitForUserOperationReceipt({
       hash: userOperationHash,
       timeout: 180000,
@@ -79,7 +79,7 @@ export class SignerService implements OnModuleInit {
     try {
 
       this.logger.log(
-        `📍 User SmartAccount Address: ${userWallet.smartAccount.address}`,
+        `User SmartAccount Address: ${userWallet.smartAccount.address}`,
       );
 
       // Verificar si la SmartAccount está desplegada
@@ -167,7 +167,7 @@ export class SignerService implements OnModuleInit {
 
       // Verificamos si la SmartAccount está desplegada (opcional, pero buena práctica)
       if (!userWallet.isDeployed) {
-        this.logger.log(`🔍 SmartAccount not deployed. Triggering deployment first...`);
+        this.logger.log(`SmartAccount not deployed. Triggering deployment first...`);
         await this.deployAccount(tokenId);
       }
 
