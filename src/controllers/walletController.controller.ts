@@ -20,8 +20,6 @@ export class WalletController {
     @Headers('authorization') authHeader: string,
     @Body('message') message: string,
   ) {
-    console.log(message);
-    console.log(authHeader);
     const token = authHeader.replace("Bearer ", "");
     return await this.messageSignerService.signMessage(token, message);
   }
