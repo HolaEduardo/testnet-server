@@ -207,9 +207,9 @@ export class SignerService implements OnModuleInit {
           },
           body: JSON.stringify(intentPayload),
         });
-        this.logger.log('Intención y Hash persistidos exitosamente en verify.diggitaly.cl');
+        this.logger.log('Intención y Hash persistidos exitosamente en verify.ddapp.online');
       } catch (webhookError) {
-        this.logger.error(`Error guardando intención en verify.diggitaly.cl: ${webhookError}`);
+        this.logger.error(`Error guardando intención en verify.ddapp.online: ${webhookError}`);
         throw new Error('No se pudo persistir el hash/intención en el orquestador central.');
       }
 
