@@ -8,7 +8,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 /**
  *
  * @title LinealQorumBank
- * @author Diggitaly Research
+ * @author NeoQuor - Lineal Qorum Protocol
  * @notice Custodia blindada de activos de reserva para la stablecoin's.
  * Implementa resistencia cuántica y validación de roles administrativos.
  * "Genesis 0: El valor protegido por el tiempo y el consenso."

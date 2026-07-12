@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import "../governance/LinealQorum.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "../interfaces/IIncomeToken.sol";
-import "./LinealPayMaster.sol"; // Para interactuar con el router
+import "./paymasters/LinealPayMaster.sol"; // Para interactuar con el router
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /**

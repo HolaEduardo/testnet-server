@@ -6,18 +6,18 @@ pragma solidity ^0.8.30;
 
 import "../governance/LinealQorum.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
-import "../interfaces/IPopcornsToken.sol"; 
+import "../interfaces/IQorumsToken.sol";
 import "../interfaces/IIncomeToken.sol";
 import "../interfaces/IDEXRouter.sol"; // Interfaz para el DEX (ej. Uniswap V2/V3)
 
 /**
  * @title PaymentRouter
  * @notice Distribuye los ingresos de la plataforma (ej. USDC) según las reglas 30/20/30/20.
- * Este contrato debe tener el BURNER_ROLE en PopcornsToken.
+ * Este contrato debe tener el BURNER_ROLE en QorumsToken.
  */
 contract LinealPayMaster is LinealQorum, Pausable {
     
-    IPopcornsToken public immutable POPCORNS;
+    IQorumsToken public immutable QORUMS;
     IIncomeToken public immutable INCOME_TOKEN; // Ej. USDC
     IDEXRouter public immutable DEX_ROUTER; 
 
@@ -25,23 +25,23 @@ contract LinealPayMaster is LinealQorum, Pausable {
     address public feeSplitter; // Contrato autorizado para enviar fondos
     address public treasuryAddress;
     address public rewardsPoolAddress;
-    address public immutable lpPoolAddress; // Dirección del Pool POPCORNS/USDC
+    address public immutable lpPoolAddress; // Dirección del Pool QORUMS/USDC
 
     // Porcentajes de distribución (Total = 100)
-    uint256 private constant LP_PERCENT = 30; // 30% Inyección directa de liquidez 
-    uint256 private constant BUYBACK_PERCENT = 20; // 20% Buyback & Burn 
-    uint256 private constant TREASURY_PERCENT = 30; // 30% Tesorería operativa 
-    uint256 private constant REWARDS_PERCENT = 20; // 20% Rewards Pool 
+    uint256 private constant CREATOR_FEE = 33; // 20% Buyback & Burn
+    uint256 private constant LP_PERCENT = 20; // 20% Inyección directa de liquidez
+    uint256 private constant TREASURY_PERCENT = 13; // 13% Tesorería operativa
+    uint256 private constant REWARDS_PERCENT = 33; // 33% Rewards Polo
 
     event RevenueDistributed(uint256 incomeAmount, uint256 lpAmount, uint256 buybackAmount, uint256 treasuryAmount, uint256 rewardsAmount);
-    event BuybackAndBurn(uint256 incomeSpent, uint256 popcornsBurned);
+    event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
 
     constructor(
         address[] memory _signers,
         uint256 _required,
         address _guardian,
         address _zkVerifier,
-        address _popcornsTokenAddress,
+        address _qorumsTokenAddress,
         address _incomeTokenAddress,
         address _treasuryAddress,
         address _rewardsPoolAddress,
@@ -50,7 +50,7 @@ contract LinealPayMaster is LinealQorum, Pausable {
     ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
         require(LP_PERCENT + BUYBACK_PERCENT + TREASURY_PERCENT + REWARDS_PERCENT == 100, "Invalid percentages");
         
-        POPCORNS = IPopcornsToken(_popcornsTokenAddress);
+        QORUMS = IQorumsToken(_qorumsTokenAddress);
         INCOME_TOKEN = IIncomeToken(_incomeTokenAddress);
         DEX_ROUTER = IDEXRouter(_dexRouterAddress);
         
@@ -58,7 +58,7 @@ contract LinealPayMaster is LinealQorum, Pausable {
         rewardsPoolAddress = _rewardsPoolAddress;
         lpPoolAddress = _lpPoolAddress;
         
-        // El ADMIN debe haber otorgado el BURNER_ROLE a este contrato en PopcornsToken.sol
+        // El ADMIN debe haber otorgado el BURNER_ROLE a este contrato en QorumsToken.sol
         // El ADMIN debe haber dado allowance a este contrato para gastar el INCOME_TOKEN en el DEX Router
     }
 
@@ -110,7 +110,7 @@ contract LinealPayMaster is LinealQorum, Pausable {
         require(INCOME_TOKEN.balanceOf(address(this)) >= incomeAmount, "Insufficient income balance");
 
         uint256 lpAmount = (incomeAmount * LP_PERCENT) / 100;
-        uint256 buybackAmount = (incomeAmount * BUYBACK_PERCENT) / 100;
+        uint256 buybackAmount = (incomeAmount * CREATOR_FEE) / 100;
         uint256 treasuryAmount = (incomeAmount * TREASURY_PERCENT) / 100;
         uint256 rewardsAmount = (incomeAmount * REWARDS_PERCENT) / 100;
 
@@ -135,33 +135,33 @@ contract LinealPayMaster is LinealQorum, Pausable {
     }
 
     /**
-     * @dev Compra tokens POPCORNS y los quema (Buyback & Burn).
+     * @dev Compra tokens QORUMS y los quema (Buyback & Burn).
      */
     function _executeBuybackAndBurn(uint256 incomeAmount) internal {
-        // 1. Aprobación y Swap: USDC -> POPCORNS
+        // 1. Aprobación y Swap: USDC -> QORUMS
         // El router debe tener allowance para gastar el INCOME_TOKEN
         
         address[] memory path = new address[](2);
         path[0] = address(INCOME_TOKEN);
-        path[1] = address(POPCORNS);
+        path[1] = address(QORUMS);
 
-        // Swap: gastar 'incomeAmount' de USDC por la máxima cantidad de POPCORNS posible (amountOutMin = 1)
+        // Swap: gastar 'incomeAmount' de USDC por la máxima cantidad de QORUMS posible (amountOutMin = 1)
         uint256[] memory amounts = DEX_ROUTER.swapExactTokensForTokens(
             incomeAmount,
             1, // amountOutMin (tolerancia de deslizamiento baja para MVP)
             path,
-            address(this), // Los POPCORNS resultantes van a este contrato
+            address(this), // Los QORUMS resultantes van a este contrato
             block.timestamp // Deadline: transacción debe ser minada en este bloque
         );
 
-        uint256 popcornsToReturn = amounts[amounts.length - 1];
+        uint256 qorumsToReturn = amounts[amounts.length - 1];
         
-        // 2. Retornar POPCORNS a la reserva (simula "burn" retirando de circulación)
-        if (popcornsToReturn > 0) {
-            // Transferir los POPCORNS comprados a la wallet de reserva
+        // 2. Retornar QORUMS a la reserva (simula "burn" retirando de circulación)
+        if (qorumsToReturn > 0) {
+            // Transferir los QORUMS comprados a la wallet de reserva
             // Esto retira los tokens de circulación sin cambiar el supply total
-            POPCORNS.returnToReserve(popcornsToReturn); 
-            emit BuybackAndBurn(incomeAmount, popcornsToReturn);
+            QORUMS.returnToReserve(qorumsToReturn);
+            emit BuybackAndBurn(incomeAmount, qorumsToReturn);
         }
     }
 

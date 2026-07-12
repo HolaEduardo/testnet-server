@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "./LinealQorumBank.sol";
-import "../LinealEconomicKernel.sol";
+import "./LinealEconomicKernel.sol";
 
 /**
  * @title  LinealQorumBankFactory

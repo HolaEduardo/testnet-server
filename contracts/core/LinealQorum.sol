@@ -124,7 +124,6 @@ abstract contract LinealQorum {
             requiredHumans = _requiredOperators;
         }
 
-        // ── MACHINES SERVERS
         for (uint256 i = 0; i < _qorumServers.length; i++) {
             address m = _qorumServers[i];
             require(m != address(0), "invalid machine");
@@ -132,7 +131,6 @@ abstract contract LinealQorum {
             machines.push(m);
         }
 
-        // ── INSTITUTIONS SERVERS
         for (uint256 i = 0; i < _institutionsServers.length; i++) {
             address inst = _institutionsServers[i];
             require(inst != address(0), "invalid institution");
@@ -140,7 +138,6 @@ abstract contract LinealQorum {
             institutions.push(inst);
         }
 
-        // ── OPERATORS
         if (_operators.length > 0) {
             for (uint256 i = 0; i < _operators.length; i++) {
                 address h = _operators[i];
@@ -160,7 +157,6 @@ abstract contract LinealQorum {
         address[] memory _newHumans,
         uint256 _newRequiredHumans
     ) external onlySigner returns (bytes32 recoveryHash) {
-        // VALIDACIONES
         require(_newMachines.length >= _newRequiredMachines, "machines < required");
         require(_newInstitutions.length >= _newRequiredInstitutions, "inst < required");
         require(_newHumans.length >= _newRequiredHumans, "humans < required");
@@ -169,7 +165,6 @@ abstract contract LinealQorum {
         require(_newRequiredInstitutions > 0, "inst req = 0");
         require(_newRequiredHumans > 0, "humans req = 0");
 
-        // HASH CORRECTO
         recoveryHash = keccak256(abi.encode(
             _newMachines,
             _newRequiredMachines,
