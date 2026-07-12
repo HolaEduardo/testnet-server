@@ -2,7 +2,7 @@
 
 **Date:** February 3, 2026  
 **Version:** Pre-Seed Round  
-**Prepared by:** Eduardo Jara, Founder & CEO
+**Prepared by:** NeoQuor, Founder & CEO
 
 ---
 
@@ -928,10 +928,10 @@
 
 ### 📞 CONTACTO
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO, Quorum Protocol
 
-📧 e.jaramoreno@gmail.com  
+📧 neurotipo@proton.me  
 📱 +56 9 XXXX XXXX  
 📍 Santiago, Chile
 

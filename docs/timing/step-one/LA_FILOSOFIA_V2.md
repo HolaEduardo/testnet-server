@@ -1041,7 +1041,7 @@ SEPARACIÓN:
 **Documento técnico - Versión 2.0**  
 **Última actualización:** Febrero 2026  
 **Licencia:** CC BY-NC-SA 4.0 (uso educacional, no comercial sin autorización)  
-**Contacto:** e.jaramoreno@gmail.com  
+**Contacto:** neurotipo@proton.me  
 **GitHub:** [Pendiente de publicación post-auditoría]
 
 ---

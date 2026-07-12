@@ -271,7 +271,7 @@ Para garantizar la integridad y seguridad del sistema en su fase más crítica, 
 
 ## THE FOUNDER
 
-**Eduardo Jara** - Founding Researcher & Architect
+**NeoQuor** - Founding Researcher & Architect
 
 **Background:**
 - **20 years:** Deep study of economics, politics, and systemic power structures
@@ -508,11 +508,11 @@ And in 2030, survival = monopoly.
 
 ## CONTACT
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO  
 Linear Quorum
 
-📧 e.jaramoreno@gmail.com  
+📧 neurotipo@proton.me  
 📍 Santiago, Chile  
 🌐 [GitHub Repository] | [Technical Paper] | [Demo Video]
 

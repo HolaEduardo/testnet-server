@@ -28,7 +28,7 @@ Subject: Pre-Seed: Quantum-Resistant Banking Infrastructure ($750k)
 
 Hola [INVESTOR NAME],
 
-Mi nombre es Eduardo Jara y soy el fundador de Quorum Protocol.
+Mi nombre es NeoQuor y soy el fundador de Quorum Protocol.
 
 Te contacto porque estamos levantando $750k pre-seed para construir 
 infraestructura de seguridad post-cuántica para el sistema bancario global.
@@ -121,9 +121,9 @@ Adjunto encontrarás un one-pager con más detalles.
 
 Saludos,
 
-Eduardo Jara
+NeoQuor
 Founder & CEO, Quorum Protocol
-e.jaramoreno@gmail.com
+neurotipo@proton.me
 Santiago, Chile
 
 P.D. - Cuando llegue Q-Day en 2030 y SWIFT colapse, Quorum será el 

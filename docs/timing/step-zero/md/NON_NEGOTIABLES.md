@@ -1,7 +1,7 @@
 # QUORUM PROTOCOL - TÉRMINOS NO NEGOCIABLES
 
 **Fecha:** 3 de Febrero, 2026  
-**Fundador:** Eduardo Jara  
+**Fundador:** NeoQuor  
 **Versión:** 1.0
 
 ---
@@ -20,7 +20,7 @@ Por lo tanto, los siguientes términos **no están en negociación** bajo ningun
 
 ### NO NEGOCIABLE:
 
-**El control técnico y operativo de la infraestructura Quorum permanece 100% bajo Eduardo Jara como Founder & CTO.**
+**El control técnico y operativo de la infraestructura Quorum permanece 100% bajo NeoQuor como Founder & CTO.**
 
 Esto incluye:
 - Arquitectura de sistema
@@ -51,7 +51,7 @@ Transferir el control = Destruir el valor.
 
 ### NO NEGOCIABLE:
 
-**Las patentes, algoritmos, y propiedad intelectual del protocolo Quorum permanecen bajo Eduardo Jara.**
+**Las patentes, algoritmos, y propiedad intelectual del protocolo Quorum permanecen bajo NeoQuor.**
 
 Esto incluye:
 - Arquitectura de triple consenso
@@ -343,11 +343,11 @@ Si un inversionista necesita "discutir" estos términos, no es el inversionista 
 
 ---
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CTO  
 Quorum Protocol
 
-e.jaramoreno@gmail.com  
+neurotipo@proton.me  
 Santiago, Chile
 
 ---

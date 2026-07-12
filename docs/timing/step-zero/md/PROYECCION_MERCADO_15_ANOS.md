@@ -542,9 +542,9 @@ Antes de tomar decisión de inversión:
 
 ---
 
-**Preparado por:** Eduardo Jara, Founder & CEO  
+**Preparado por:** NeoQuor, Founder & CEO  
 **Empresa:** Linear Quorum  
 **Fecha:** Febrero 3, 2026  
-**Contacto:** e.jaramoreno@gmail.com  
+**Contacto:** neurotipo@proton.me  
 **Confidencial:** Solo para inversionistas calificados  
 **Versión:** 2.0 (Revisión técnica aplicada)
