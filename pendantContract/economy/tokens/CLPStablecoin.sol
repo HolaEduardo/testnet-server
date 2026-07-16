@@ -7,9 +7,10 @@ import "../governance/LinealQorum.sol";
 
 /**
  * @title CLPStablecoin
- * @author RAJAH-0
+ * @author NeoQuor - Lineal Qorum Finternet
+ * Todos los derechos reservados.
+ * Low Life, High Tech.
  * @notice Stablecoin regulada respaldada 1:1 con Pesos Chilenos (CLP).
- * 
  * CUMPLIMIENTO REGULATORIO:
  * - Implementa resistencia cuántica mediante MultiSig Post-Cuántico
  * - Sistema de KYC/AML con whitelist obligatoria
@@ -27,12 +28,6 @@ import "../governance/LinealQorum.sol";
  * - Todas las operaciones requieren validación de roles y multisig
  */
 contract CLPStablecoin is ERC20, LinealQorum, Pausable {
-    // DEPRECATED: RolesContract removido del sistema
-    // RolesContract public rolesContract;
-
-    // ...existing code...
-
-    // Dirección de la reserva (ReserveBank)
     address public reserveBank;
     
     // === COMPLIANCE & REGULATORY ===
