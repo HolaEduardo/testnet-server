@@ -17,35 +17,26 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config test/jest-e2e.json"
+    "test:e2e": "jest --config test/jest-e2e.json",
+    "postinstall": "patch-package"
   },
   "dependencies": {
-    "@linealqorumfinternet/js": "^1.0.0",
-    "@metamask/smart-accounts-kit": "^2.0.0",
-    "@nestjs/cli": "^11.0.24",
-    "@nestjs/common": "^11.2.3",
+    "@nestjs/common": "^11.1.13",
     "@nestjs/config": "^4.0.3",
-    "@nestjs/core": "^11.1.13",
+    "@nestjs/core": "11.1.18",
     "@nestjs/platform-express": "^11.1.13",
-    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.4",
     "@openzeppelin/contracts": "^5.6.1",
     "@types/node": "^25.2.3",
-    "@web3auth/node-sdk": "^6.0.0",
-    "axios": "^1.20.0",
+    "@web3auth/node-sdk": "^5.0.0",
     "circomlib": "^2.0.5",
     "circomlibjs": "^0.1.7",
-    "dotenv": "^17.4.2",
-    "ethers": "^6.17.0",
+    "duckduckgo-websearch": "^2.0.3",
     "express": "^5.2.1",
-    "hardhat": "^3.15.0",
-    "node-machine-id": "^1.1.12",
+    "hardhat": "^3.4.1",
+    "jsonwebtoken": "^9.0.3",
     "snarkjs": "^0.7.6",
-    "viem": "^2.55.15"
-  },
-  "overrides": {
-    "@ethereumjs/util": {
-      "@noble/curves": "1.4.2"
-    }
+    "viem": "^2.55.11"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -66,6 +57,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "axios": "^1.13.5",
     "patch-package": "^8.0.1"
   }
 }
