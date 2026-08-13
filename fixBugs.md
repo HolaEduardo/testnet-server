@@ -5,7 +5,8 @@ Todas las confirmaciones deben pasar por:
 _confirmWithZKFor(...)
 Las funciones sensibles ahora reciben:
 ZKProof calldata proof
-🔴 BLOQUE B — Binding de identidad (crítico)
+mibordacharb@gmail.com
+🔴 BLOQUE B —` Binding de` identidad (crítico)
 Extender pubSignals en el circuito:
 [ nullifier, commitment, txHash, signerAddress ]
 Cambiar struct:

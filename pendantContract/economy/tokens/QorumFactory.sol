@@ -27,7 +27,7 @@ contract QorumFactory {
      * @param _required Firmas requeridas
      * @param _guardian El Guardian de emergencia
      * @param _zkVerifier El verificador ZK
-     * @param name Nombre de la moneda (ej. "POPCORNS")
+     * @param name Nombre de la moneda (ej. "Qorums")
      * @param symbol Símbolo de la moneda (ej. "POP")
      * @param reserve La wallet o contrato (ej. LinealQorumBank) que será el dueño inicial
      * @return Dirección del nuevo contrato Qorum desplegado

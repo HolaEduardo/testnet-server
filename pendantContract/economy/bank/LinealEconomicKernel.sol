@@ -4,16 +4,12 @@ pragma solidity ^0.8.30;
 import "../governance/LinealQorum.sol";
 
 /**
- * @title LinealEconomicKernel
- * @notice El "Cerebro" económico del sistema. Centraliza la autorización de emisión,
- *         vincula los bancos institucionales y establece las invariantes globales.
+ * @Author Neoquor - Tech Artisan
+ * @title LinealEconomicKernel - Lineal Qorum Finternet
+ * @notice Low Life, High Tech - Todos los derechos reservados.
  */
 contract LinealEconomicKernel is LinealQorum {
-
-    // Registro de contratos autorizados para emitir/liberar tokens (Lockers, etc)
     mapping(address => bool) public authorizedIssuers;
-    
-    // Registro de bancos institucionales oficiales
     mapping(address => bool) public officialBanks;
 
     event IssuerAuthorized(address indexed issuer);
@@ -21,11 +17,23 @@ contract LinealEconomicKernel is LinealQorum {
     event BankRegistered(address indexed bank);
 
     constructor(
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {}
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum
+    ) LinealQorum(
+    _machines,
+    _requiredMachines,
+    _institutions,
+    _requiredInstitutions,
+    _humans,
+    _requiredHumans,
+    _recoveryQuorum
+    ) {}
+
 
     /**
      * @notice Autoriza a un contrato (ej. un Liquidity Locker) a liberar tokens.

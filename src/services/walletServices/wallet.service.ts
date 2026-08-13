@@ -13,7 +13,7 @@ import {
     toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { createBundlerClient } from 'viem/account-abstraction';
+import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
 import { baseSepolia } from 'viem/chains';
 import { Web3Auth } from '@web3auth/node-sdk';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
@@ -93,10 +93,16 @@ export class WalletService {
 
         const localEoaAccount = privateKeyToAccount(`0x${privateKeyHex}`);
         const localPublicClient = this._initCreatePublicClient();
+
+        const paymasterClient = createPaymasterClient({
+            transport: http(this.BUNDLER_URL),
+        });
+
         const localBundlerClient = createBundlerClient({
             client: localPublicClient,
             transport: http(this.BUNDLER_URL),
             chain: baseSepolia,
+            paymaster: paymasterClient,
         });
         const localWalletClient = createWalletClient({
             account: localEoaAccount,

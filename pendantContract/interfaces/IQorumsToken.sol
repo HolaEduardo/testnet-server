@@ -14,7 +14,7 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
  * 
  * NO HAY MINT NI BURN REAL - Solo transferencias desde/hacia la reserva.
  */
-interface IPopcornsToken is IERC20 {
+interface IQorumsToken is IERC20 {
     /**
      * @notice Libera tokens desde la reserva hacia un destinatario.
      * @param to Destinatario de los tokens.

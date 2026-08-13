@@ -423,10 +423,10 @@ Todos los gráficos están disponibles en alta resolución (300 DPI):
 
 ## 📞 CONTACTO
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO, Linear Quorum
 
-📧 e.jaramoreno@gmail.com  
+📧 neurotipo@proton.me  
 📍 Santiago, Chile
 
 **Documentos Complementarios:**

@@ -234,7 +234,7 @@ _*Se ajusta por dilución en Series A/B/C (baja de 20% → 12%), pero valor abso
 
 ## 📞 CONTACTO
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO, Quorum Protocol  
 📧 [email protected]  
 📱 +56 9 XXXX XXXX

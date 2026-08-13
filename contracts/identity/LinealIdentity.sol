@@ -134,7 +134,7 @@ contract LinealIdentity is ERC721, LinealQorum, Pausable, ReentrancyGuard {
         string[]  memory initDimNames = new string[](1);
         uint256[] memory initScores   = new uint256[](1);
         initDimIds[0]   = bytes32(uint256(1));
-        initDimNames[0] = "Usuario";
+        initDimNames[0] = "Ciudadano";
         
         uint256 initialScore = (tokenId == 1) ? 10000 : 0;
         initScores[0] = initialScore;
@@ -275,7 +275,7 @@ contract LinealIdentity is ERC721, LinealQorum, Pausable, ReentrancyGuard {
     }
 
     function _levelOf(uint256 _score) internal view returns (string memory) {
-        if (_tokenCounter == 0) return "Usuario";
+        if (_tokenCounter == 0) return "Ciudadano";
         
         uint256 average = totalGlobalScore / _tokenCounter;
         
@@ -285,7 +285,7 @@ contract LinealIdentity is ERC721, LinealQorum, Pausable, ReentrancyGuard {
         if (_score >= 6000) return "Agente";
         if (_score >= 4000) return "Operador";
         if (_score >= 2000) return "Jugador";
-        return "Usuario";
+        return "Ciudadano";
     }
 
     function getLevel(uint256 tokenId) external view returns (string memory) {

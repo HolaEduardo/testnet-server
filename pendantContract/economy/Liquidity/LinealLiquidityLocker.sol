@@ -2,18 +2,17 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/utils/Pausable.sol";
-import "../interfaces/IPopcornsToken.sol";
+import "../interfaces/IQCOIN.sol";
 import "../interfaces/IMetricsAdapter.sol";
 import "../governance/LinealQorum.sol";
 
 /**
- * @title UnlockManager
- * @notice Maneja el vesting dinámico LCL/IDP para la categoría "Comunidad / Recompensas" (25%).
- * La acuñación solo ocurre si el alpha y el IDP son suficientes, leídos del MetricsAdapter.
+ * @title Lineal Liquidity by Lineal Qorum Protocol
+ * @notice
  */
 contract LinealLiquidityLocker is LinealQorum, Pausable {
     
-    IPopcornsToken public immutable POPCORNS;
+    IQCOIN public immutable QCOIN;
     IMetricsAdapter public immutable metricsAdapter;
     
     uint256 public remainingSupply; 
@@ -26,12 +25,12 @@ contract LinealLiquidityLocker is LinealQorum, Pausable {
         uint256 _required,
         address _guardian,
         address _zkVerifier,
-        address _popcornsTokenAddress, 
-        address _metricsAdapterAddress, // Contrato que provee alpha e IDP
+        address _qcoinTokenAddress,
+        address _metricsAdapterAddress,
         uint256 _initialVestingSupply, 
         uint256 _maxUnlockPerPeriod 
     ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
-        POPCORNS = IPopcornsToken(_popcornsTokenAddress);
+        QCOIN = IQCOIN(_qcoinTokenAddress);
         metricsAdapter = IMetricsAdapter(_metricsAdapterAddress);
         remainingSupply = _initialVestingSupply;
         maxUnlockPerPeriod = _maxUnlockPerPeriod;
@@ -136,7 +135,7 @@ contract LinealLiquidityLocker is LinealQorum, Pausable {
 
             // 5. Liberar tokens desde la reserva
             if (unlockAmount > 0) {
-                POPCORNS.releaseFromReserve(_recipient, unlockAmount); 
+                QCOIN.releaseFromReserve(_recipient, unlockAmount);
                 remainingSupply -= unlockAmount;
             }
 

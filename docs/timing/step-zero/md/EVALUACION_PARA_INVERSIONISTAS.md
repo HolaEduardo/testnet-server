@@ -270,11 +270,11 @@
 
 ## 📞 CONTACTO
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & Lead Architect  
 Linear Quorum
 
-📧 e.jaramoreno@gmail.com
+📧 neurotipo@proton.me
 📱 +56 9 9699 42 25
 
 ---

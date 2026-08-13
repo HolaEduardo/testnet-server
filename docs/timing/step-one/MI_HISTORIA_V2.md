@@ -1,7 +1,7 @@
 # MI HISTORIA
 ## De $2 Prestados a Infraestructura Crítica Global
 
-**Eduardo Jara**  
+**NeoQuor**  
 Fundador de Quorum Protocol
 
 ---
@@ -500,7 +500,7 @@ No llegué aquí por conexiones.
 
 ---
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO  
 Quorum Protocol
 
@@ -514,7 +514,7 @@ Quorum Protocol
 
 ---
 
-**e.jaramoreno@gmail.com**  
+**neurotipo@proton.me**  
 **Santiago, Chile**
 
 *"El computador sí da de comer. A mí me dio un propósito."*

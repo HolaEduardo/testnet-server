@@ -87,7 +87,7 @@ CAC: $50k | LTV: $500k-2M | Margin: 98%
 
 ### 👤 **THE FOUNDER**
 
-**Eduardo Jara** - Founding Researcher & Architect
+**NeoQuor** - Founding Researcher & Architect
 
 - **20 years:** Economics/politics domain expertise
 - **3 years:** Blockchain/cybersecurity specialization
@@ -203,10 +203,10 @@ Not by luck. **By design.**
 
 ### 📞 **CONTACT**
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & CEO, Linear Quorum
 
-📧 e.jaramoreno@gmail.com  
+📧 neurotipo@proton.me  
 📍 Santiago, Chile
 
 🔗 [Executive Summary] | [Pitch Deck] | [Technical Paper] | [Demo Video] | [Calendar]

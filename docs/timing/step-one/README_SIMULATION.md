@@ -192,7 +192,7 @@ If you want to:
 - Create custom reports
 - Export to Excel/Google Sheets
 
-Contact: Eduardo Jara - e.jaramoreno@gmail.com
+Contact: NeoQuor - neurotipo@proton.me
 
 ---
 
@@ -209,5 +209,5 @@ But they're based on real infrastructure costs and realistic growth assumptions.
 ---
 
 **Built with:** Python, NumPy, Pandas, Matplotlib  
-**Author:** Eduardo Jara  
+**Author:** NeoQuor  
 **Date:** February 3, 2026

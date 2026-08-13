@@ -1,7 +1,7 @@
 # LINEAR QUORUM - INFRASTRUCTURE COSTS ANALYSIS
 
 **Date:** February 3, 2026  
-**Author:** Eduardo Jara
+**Author:** NeoQuor
 
 ---
 
@@ -436,11 +436,11 @@ Los costos de infra representan solo **0.6% del revenue** en escala (Año 15), v
 
 **Contact:**
 
-Eduardo Jara  
+NeoQuor  
 Founder & CEO  
 Linear Quorum
 
-📧 e.jaramoreno@gmail.com  
+📧 neurotipo@proton.me  
 📍 Santiago, Chile
 
 ---

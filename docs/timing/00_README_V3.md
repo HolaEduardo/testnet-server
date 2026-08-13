@@ -426,7 +426,7 @@ Este documento y todos los materiales adjuntos son confidenciales.
 
 Para discusiones de este material, contactar:
 
-**Eduardo Jara**  
+**NeoQuor**  
 Founder & Lead Architect  
 Linear Protocol
 
