@@ -45,7 +45,6 @@ export class WalletService {
         }
 
         const jitter = Math.floor(Math.random() * 2000);
-        this.logger.log(`⏳ Waiting ${jitter}ms (jitter) to avoid collisions...`);
         await this._delay(jitter);
 
         try {
@@ -54,13 +53,13 @@ export class WalletService {
                 web3AuthNetwork: 'sapphire_devnet',
                 defaultChainId: "0x14a34"
             });
-            this.logger.log('Initializing Web3Auth SDK...');
+            this.logger.log('Initializing LinealQorum SDK...');
             await this.web3auth.init();
-            this.logger.log('Web3Auth SDK Initialized ✅');
+            this.logger.log('Wallet initialized');
             this.logger.log('Connecting to Web3Auth wallet provider...');
-            this.logger.log('Server Wallet Connection Established 🔐');
+            this.logger.log('Server Wallet Connection Established');
         } catch (error) {
-            this.logger.error(`❌ Failed to initialize Web3Auth: ${error.message}`);
+            this.logger.error(`Failed to initialize Web3Auth: ${error.message}`);
             if (error.stack) this.logger.debug(error.stack);
         }
     }
@@ -145,8 +144,6 @@ export class WalletService {
         this.logger.log(`User Balance (Token): ${ethBalance} ETH`);
 
         const connectedWallet: ConnectedWallet = {
-            isDeployed: isCurrentlyDeployed,
-            exists: true,
             smartAccount: finalSmartAccount,
             publicClient: localPublicClient,
             bundlerClient: localBundlerClient,
@@ -158,11 +155,8 @@ export class WalletService {
         };
         if (isMe) {
             return {
-                isDeployed: isCurrentlyDeployed,
-                exists: true,
                 eoaAddress: localEoaAccount.address,
                 smartAccountAddress: finalSmartAccount.address,
-                ethBalance: ethBalance,
             };
         }
         return connectedWallet;

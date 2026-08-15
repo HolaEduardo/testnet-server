@@ -1,4 +1,3 @@
-import { Web3AuthConfig } from '../types';
 
 export const configQuorum = {
   genesis: 'namos',
@@ -73,7 +72,7 @@ export const contracts = {
   factoryAddress: "0x408ce7b7c78c3b273256a0f27f2185daa114ce44",
   factoryTx: "0x3841699cf7d704c0da7f06edbb4b3ccd8605a3511e6a8e8ced7c316c76f97287",
 }
-export const web3AuthConfig: Web3AuthConfig = {
+export const web3AuthConfig: any = {
   VERIFIER_NAME: 'qorum',
   BUNDLER_URL: `https://api.pimlico.io/v2/84532/rpc?apikey=pim_RoMqKkBUa1UaYxeg9NhxEv`,
   WEB3AUTH_CLIENT_ID:

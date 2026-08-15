@@ -15,8 +15,6 @@ export interface ConnectedWallet {
   publicClient: PublicClient;
   walletClient: WalletClient;
   bundlerClient: BundlerClient;
-  exists: boolean;
-  isDeployed: boolean;
   eoaAddress: string;
   smartAccountAddress: string;
   ethBalance?: string;

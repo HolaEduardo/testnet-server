@@ -24,7 +24,7 @@ export class MessageSignerService {
    * Returns the signature and the signer address.
    */
   async signMessage(tokenId: string, message: string): Promise<{ signature: string; address: string }> {
-    const userWallet = await this.walletService. userConnectWithToken(tokenId);
+    const userWallet = await this.walletService.userConnectWithToken(tokenId);
 
     this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`);
 

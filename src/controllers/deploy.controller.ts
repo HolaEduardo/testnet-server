@@ -1,7 +1,6 @@
 import { Controller, Post, Body, Headers, BadRequestException } from '@nestjs/common';
 import { DeploymentService } from '../services/deployService/deployment.service';
-import { isAddress } from 'viem';
-import { endPoints } from "../../quorum-sdk/src/typescipt";
+import { endPoints } from "../config/config";
 import { WalletService } from "../services/walletServices/wallet.service";
 import { LinealIdentityService } from '../services/deployService/linealIdentity.service';
 

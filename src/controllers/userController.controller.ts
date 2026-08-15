@@ -1,7 +1,6 @@
 import { Controller, Post, Body, Headers, BadRequestException } from '@nestjs/common';
 import { WalletService } from "../services/walletServices/wallet.service";
-import { LinealIdentityService } from '../services/deployService/linealIdentity.service';
-import { endPoints } from "../../quorum-sdk/src/typescipt";
+import { endPoints } from "../config/config";
 import {IdentityService} from "../services/userServices/linealIdentity.service";
 
 const base = endPoints;
