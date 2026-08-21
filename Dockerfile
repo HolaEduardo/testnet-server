@@ -6,6 +6,7 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+ENV NODE_OPTIONS="--max-old-space-size=2048"
 RUN npx nest build
 
 # --- STAGE 2: RUNTIME ---
