@@ -315,7 +315,7 @@ contract LinealIdentity is ERC721, LinealQorum, Pausable, ReentrancyGuard {
         Profile storage p = profiles[tokenId];
 
         string memory imageUrl = string(abi.encodePacked(
-            "https://diggitaly.cl/identity/",
+            "https://qorum.one/identity/",
             Strings.toHexString(uint160(address(this)), 20),
             "/",
             Strings.toString(tokenId)
