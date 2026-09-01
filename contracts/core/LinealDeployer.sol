@@ -14,8 +14,7 @@ contract LinealDeployer is LinealQorum {
         uint256 _requiredInstitutions,
         address[] memory _humans,
         uint256 _requiredHumans,
-        uint256 _recoveryQuorum,
-        address[] memory _authorizedTargets
+        uint256 _recoveryQuorum
     ) LinealQorum(
     _machines,
     _requiredMachines,
