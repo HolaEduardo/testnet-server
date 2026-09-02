@@ -27,7 +27,7 @@ import "../governance/LinealQorum.sol";
  * - Burn: Solo cuando se retira CLP fiat de la cuenta bancaria
  * - Todas las operaciones requieren validación de roles y multisig
  */
-contract CLPStablecoin is ERC20, LinealQorum, Pausable {
+contract LinealCoin is ERC20, LinealQorum, Pausable {
     address public reserveBank;
     
     // === COMPLIANCE & REGULATORY ===
@@ -104,7 +104,7 @@ contract CLPStablecoin is ERC20, LinealQorum, Pausable {
         address _guardian,
         address _rolesContract,
         address _zkVerifier
-    ) ERC20("Chilean Peso Stablecoin", "CLP") LinealQorum(_signers, _required, _guardian, _zkVerifier) {
+    ) ERC20("QUSD", "CLP") LinealQorum(_signers, _required, _guardian, _zkVerifier) {
     }
     
     // === MODIFIERS ===

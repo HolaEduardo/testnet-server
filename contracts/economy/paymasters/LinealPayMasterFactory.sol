@@ -16,29 +16,29 @@ contract LinealPayMasterFactory {
     event PayMasterCreated(address indexed payMasterAddress, address indexed nativeToken, address indexed incomeToken, address creator);
 
     function createPayMaster(
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier,
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum,
         address _nativeTokenAddress,
         address _incomeTokenAddress,
-        address _treasuryAddress,
-        address _rewardsPoolAddress,
-        address _dexRouterAddress, 
-        address _lpPoolAddress
+        address _dexRouterAddress
     ) external returns (address) {
         
         LinealPayMaster newPayMaster = new LinealPayMaster(
-            _signers,
-            _required,
-            _guardian,
-            _zkVerifier,
+        _machines,
+        _requiredMachines,
+    _institutions,
+         _requiredInstitutions,
+    _humans,
+         _requiredHumans,
+         _recoveryQuorum,
             _nativeTokenAddress,
             _incomeTokenAddress,
-            _treasuryAddress,
-            _rewardsPoolAddress,
-            _dexRouterAddress,
-            _lpPoolAddress
+            _dexRouterAddress
         );
         
         address payMasterAddress = address(newPayMaster);

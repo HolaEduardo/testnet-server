@@ -2,8 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "../governance/LinealQorum.sol";
-
+import "contracts/core/LinealQorum.sol";
 /**
  * @title LPTimelock
  * @notice Contrato para bloquear el 50% de los tokens destinados a Liquidity & MM.
@@ -28,14 +27,25 @@ contract LinealTimer is LinealQorum {
     uint256 private constant SIX_MONTHS_IN_SECONDS = 180 days; // 180 días equivalen a ~6 meses
 
     constructor(
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier,
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum,
         address _tokenAddress,
         uint256 _totalLockedAmount,
         address _receiverAddress
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
+    )         LinealQorum(
+            _machines,
+            _requiredMachines,
+            _institutions,
+            _requiredInstitutions,
+            _humans,
+            _requiredHumans,
+            _recoveryQuorum
+    ) {
         require(_tokenAddress != address(0), "LPTimelock: Invalid token address");
         require(_totalLockedAmount > 0, "LPTimelock: Amount must be > 0");
         require(_receiverAddress != address(0), "LPTimelock: Invalid receiver");
@@ -57,7 +67,7 @@ contract LinealTimer is LinealQorum {
 
         bytes32 txHash = keccak256(abi.encodePacked("release", actionNonce["release"]));
 
-        if (_confirmAction(txHash, "release")) {
+        if (confirm(txHash, "release")) {
             // Obtenemos el balance actual del contrato, que debe ser la cantidad bloqueada.
             uint256 amountToRelease = token.balanceOf(address(this));
             

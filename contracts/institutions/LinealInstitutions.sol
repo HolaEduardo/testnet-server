@@ -3,28 +3,44 @@ pragma solidity ^0.8.30;
 
 import "contracts/core/LinealQorum.sol";
 import "contracts/economy/banks/LinealQorumBank.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+/**
+ * @notice Interfaz mínima para invocar mint en la identidad vinculada.
+ *         Renombrada para no chocar con ILinealIdentity, ya declarada en LinealQorum.sol.
+ */
+interface ILinealIdentityMinter {
+    function mintProfile(address wallet, string calldata username, string calldata imageURI) external;
+}
 
 /**
- * @title LinealInstitution
+ * @title LinealInstitution - NeoQuor
  * @notice Contrato estándar que representa a una Institución/Corporación en el ecosistema.
- * Actúa como la entidad central que gobierna su propio Banco, maneja sus subfondos
- * y opera bajo la junta de guardianes MultiSig.
  */
 contract LinealInstitution is LinealQorum {
-    
-    string public institutionName;
-    
-    // El Banco Central de esta Institución (Se liga después de la creación)
-    LinealQorumBank public institutionBank;
 
-    // Registro de Subcuentas (Subfondos) de la Institución
-    // accountId => está activa
+    string public institutionName;
+
+    LinealQorumBank public immutable institutionBank;
+    IERC20 public immutable usdc;
+    address public immutable beneficiary;
+    address public identityContract_;
+    uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
 
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
     event BankLinked(address indexed bankAddress);
+    event IdentityLinked(address indexed identityAddress);
+    event ProfileIssued(address indexed wallet, string username, string imageURI);
+
+    error IdentityAlreadyLinked();
+    error InvalidIdentityAddress();
+    error IdentityNotLinked();
+    error MintFailed();
+    error PaymentFailed();
+    error BankNotLinked();
+    error InvalidSubAccount();
 
     constructor(
         string memory _name,
@@ -34,8 +50,9 @@ contract LinealInstitution is LinealQorum {
         uint256 _requiredInstitutions,
         address[] memory _humans,
         uint256 _requiredHumans,
-        uint256 _recoveryQuorum
-    )         LinealQorum(
+        uint256 _recoveryQuorum,
+        address _usdc
+    ) LinealQorum(
             _machines,
             _requiredMachines,
             _institutions,
@@ -44,41 +61,89 @@ contract LinealInstitution is LinealQorum {
             _requiredHumans,
             _recoveryQuorum
         ) {
-        // Regla Bizantina Arquitectónica: 
-        // Mínimo de 11 firmas para representar 2 capas de servidores y la capa humana.
-        
+        require(_usdc != address(0), "Factory: invalid USDC address");
+
+
         institutionName = _name;
+
+        // Despliega el Banco directamente, reusando el mismo quorum de la Institución.
+        // institutionAddress del Banco queda seteado a address(this) (esta Institución).
+        LinealQorumBank bank = new LinealQorumBank(
+            _machines,
+            _requiredMachines,
+            _institutions,
+            _requiredInstitutions,
+            _humans,
+            _requiredHumans,
+            _recoveryQuorum,
+            address(this)
+        );
+        institutionBank = bank;
+        emit BankLinked(address(bank));
+        usdc = IERC20(_usdc);
+        beneficiary = address(bank);
+    }
+
+    function linkIdentity(address _identityAddress) external onlySigner {
+        if (identityContract_ != address(0)) revert IdentityAlreadyLinked();
+        if (_identityAddress == address(0)) revert InvalidIdentityAddress();
+
+        bytes32 txHash = _computeActionHash("linkIdentity", abi.encode(_identityAddress));
+        if (!confirm(txHash, "linkIdentity")) return;
+
+        identityContract_ = _identityAddress;
+        emit IdentityLinked(_identityAddress);
+    }
+
+    function issueIdentity(string calldata username, string calldata imageURI) external {
+        if (identityContract_ == address(0)) revert IdentityNotLinked();
+        bool ok = usdc.transferFrom(msg.sender, beneficiary, CREATION_FEE);
+        if (!ok) revert PaymentFailed();
+        try ILinealIdentityMinter(identityContract_).mintProfile(msg.sender, username, imageURI) {
+            emit ProfileIssued(msg.sender, username, imageURI);
+        } catch {
+            revert MintFailed();
+        }
     }
 
     /**
-     * @notice Vincula el Banco Central a esta Institución una vez que el banco es desplegado.
-     * Requiere autorización de la junta directiva (MultiSig).
+     * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
+     * @param accountName Nombre de la subcuenta.
      */
-    function linkBank(address _bankAddress) external onlyMachines {
-        require(address(institutionBank) == address(0), "Institution: Bank already linked");
-        require(_bankAddress != address(0), "Institution: Invalid bank address");
-
-        bytes32 txHash = _computeActionHash("linkBank", abi.encode(_bankAddress));
-        if (!confirmMachines(txHash, "linkBank")) return;
-        institutionBank = LinealQorumBank(_bankAddress);
-        emit BankLinked(_bankAddress);
+    function createSubAccount(string calldata accountName) external onlySigner {
+        bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
+        if (confirm(txHash, "createSubAccount")) {
+            bytes32 accountId = keccak256(
+                abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
+            );
+            require(!activeSubAccounts[accountId], "Account ID collision");
+            activeSubAccounts[accountId] = true;
+            subAccountIds.push(accountId);
+            emit SubAccountCreated(accountId, accountName);
+        }
     }
 
     /**
-     * @notice La junta directiva (MultiSig) crea un nuevo Subfondo (Cuenta).
-     * @param accountName Nombre legible de la cuenta (ej. "Tesorería Operativa")
+     * @notice Mueve fondos entre dos subcuentas de esta Institución dentro de su Banco vinculado.
+     * Requiere quorum de signers. No mueve tokens fuera del banco, solo contabilidad interna.
      */
-    function createSubAccount(string memory accountName) external onlySigner {
-        // Generamos un ID único para la subcuenta
-        bytes32 accountId = keccak256(abi.encodePacked(accountName, address(this), block.timestamp));
-        bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountId, accountName));
-        if (!confirmMachines(txHash, "createSubAccount")) return;
-        require(!activeSubAccounts[accountId], "Account ID collision");
-        
-        activeSubAccounts[accountId] = true;
-        subAccountIds.push(accountId);
-        
-        emit SubAccountCreated(accountId, accountName);
+    function moveFundsToSubAccount(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        address tokenAddress,
+        uint256 amount
+    ) external onlySigner {
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (!activeSubAccounts[toAccount]) revert InvalidSubAccount();
+
+        bytes32 txHash = _computeActionHash(
+            "moveFundsToSubAccount",
+            abi.encode(fromAccount, toAccount, tokenAddress, amount)
+        );
+        if (confirm(txHash, "moveFundsToSubAccount")) {
+            institutionBank.internalTransfer(fromAccount, toAccount, tokenAddress, amount);
+            emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
+        }
     }
 
     /**

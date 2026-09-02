@@ -1,10 +1,6 @@
+// SPDX-License-Identifier: UNLICENSEDpragma solidity ^0.8.30;
 
-
-
-// SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.30;
-
-import "../governance/LinealQorum.sol";
+import "contracts/core/LinealQorum.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../interfaces/IQorumsToken.sol";
 import "../interfaces/IIncomeToken.sol";
@@ -17,8 +13,8 @@ import "../interfaces/IDEXRouter.sol"; // Interfaz para el DEX (ej. Uniswap V2/V
  */
 contract LinealPayMaster is LinealQorum, Pausable {
     
-    IQorumsToken public immutable QORUMS;
-    IIncomeToken public immutable INCOME_TOKEN; // Ej. USDC
+    IQorumsToken public immutable QORUM;
+    IIncomeToken public immutable QRM; // Ej. USDC
     IDEXRouter public immutable DEX_ROUTER; 
 
     // Direcciones de destino
@@ -28,33 +24,34 @@ contract LinealPayMaster is LinealQorum, Pausable {
     address public immutable lpPoolAddress; // Dirección del Pool QORUMS/USDC
 
     // Porcentajes de distribución (Total = 100)
-    uint256 private constant CREATOR_FEE = 33; // 20% Buyback & Burn
-    uint256 private constant LP_PERCENT = 20; // 20% Inyección directa de liquidez
-    uint256 private constant TREASURY_PERCENT = 13; // 13% Tesorería operativa
-    uint256 private constant REWARDS_PERCENT = 33; // 33% Rewards Polo
+    uint256 private constant PROTOCOL_PERCENT = 34;   // 34% Protocolo.
+    uint256 private constant FOUNDER_PERCENT = 33;  // 33% Fundador.
+    uint256 private constant CITIZENS_PERCENT = 33;   // 33% Incentivo para usuarios.
 
-    event RevenueDistributed(uint256 incomeAmount, uint256 lpAmount, uint256 buybackAmount, uint256 treasuryAmount, uint256 rewardsAmount);
+    event RevenueDistributed(uint256 incomeAmount, uint256 lpAmount, uint256 buybackAmount, uint256 founderAmount, uint256 rewardsAmount);
     event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
 
     constructor(
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier,
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum,
         address _qorumsTokenAddress,
         address _incomeTokenAddress,
-        address _treasuryAddress,
         address _rewardsPoolAddress,
         address _dexRouterAddress, 
         address _lpPoolAddress // El pool de liquidez
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
-        require(LP_PERCENT + BUYBACK_PERCENT + TREASURY_PERCENT + REWARDS_PERCENT == 100, "Invalid percentages");
+    ) LinealQorum(_machines, _requiredMachines, _institutions, _requiredInstitutions, _humans, _requiredHumans, _recoveryQuorum) {
+        require(LP_PERCENT + BUYBACK_PERCENT + FOUNDER_PERCENT + REWARDS_PERCENT == 100, "Invalid percentages");
         
         QORUMS = IQorumsToken(_qorumsTokenAddress);
         INCOME_TOKEN = IIncomeToken(_incomeTokenAddress);
         DEX_ROUTER = IDEXRouter(_dexRouterAddress);
         
-        treasuryAddress = _treasuryAddress;
+        founderAddress = msg.sender;
         rewardsPoolAddress = _rewardsPoolAddress;
         lpPoolAddress = _lpPoolAddress;
         
@@ -111,7 +108,7 @@ contract LinealPayMaster is LinealQorum, Pausable {
 
         uint256 lpAmount = (incomeAmount * LP_PERCENT) / 100;
         uint256 buybackAmount = (incomeAmount * CREATOR_FEE) / 100;
-        uint256 treasuryAmount = (incomeAmount * TREASURY_PERCENT) / 100;
+        uint256 treasuryAmount = (incomeAmount * FOUNDER_PERCENT) / 100;
         uint256 rewardsAmount = (incomeAmount * REWARDS_PERCENT) / 100;
 
         // 2. Ejecutar las acciones

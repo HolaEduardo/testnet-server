@@ -15,34 +15,43 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
  */
 contract LinealQorumBank is LinealQorum {
     using SafeERC20 for IERC20;
-    
+
     // Institución dueña de este banco
     address public immutable institutionAddress;
 
-    // Sistema de Cuentas: accountId => tokenAddress => balance
-    mapping(address => mapping(address => uint256)) public accountBalances;
+    // Sistema de Cuentas: accountId (bytes32, coincide con LinealInstitution.subAccountIds) => tokenAddress => balance
+    mapping(bytes32 => mapping(address => uint256)) public accountBalances;
 
     address public transactionManager;
 
-    function setTransactionManager(address _manager) external onlyGuardian {
-        transactionManager = _manager;
-    }
-
     event TokensDeposited(
-        address indexed accountId,
+        bytes32 indexed accountId,
         address indexed tokenAddress,
         address indexed depositor,
         uint256 amount
     );
 
     event TokensReleased(
-        address indexed accountId,
+        bytes32 indexed accountId,
         address indexed tokenAddress,
         address caller,
         address indexed to,
         uint256 amount,
         bytes32 reason
     );
+
+    event InternalTransfer(
+        bytes32 indexed fromAccount,
+        bytes32 indexed toAccount,
+        address indexed tokenAddress,
+        uint256 amount
+    );
+
+    error Bank_Unauthorized();
+    error Bank_InvalidAccount();
+    error Bank_InvalidToken();
+    error Bank_ZeroAmount();
+    error Bank_InsufficientBalance();
 
     constructor(
         address[] memory _machines,
@@ -66,23 +75,23 @@ contract LinealQorumBank is LinealQorum {
         institutionAddress = _institutionAddress;
     }
 
-    // Función setToken eliminada para permitir una bóveda multi-activos
+    function setTransactionManager(address _manager) external onlyGuardian {
+        transactionManager = _manager;
+    }
 
-    /**
-     * @notice Configura el número de firmas requeridas. Requiere MultiSig Post-Cuántico.
-     */
     /**
      * @notice Deposita tokens en una cuenta (subfondo) específica del banco.
      * @dev El llamador debe haber aprobado previamente el gasto (approve) en el contrato del token.
+     * @param accountId Identificador de subcuenta (bytes32), generado por LinealInstitution.createSubAccount.
      */
-    function deposit(address accountId, address tokenAddress, uint256 amount) external {
-        require(accountId != address(0), "ReserveBank: invalid account");
-        require(tokenAddress != address(0), "ReserveBank: invalid token");
-        require(amount > 0, "ReserveBank: amount = 0");
+    function deposit(bytes32 accountId, address tokenAddress, uint256 amount) external {
+        if (accountId == bytes32(0)) revert Bank_InvalidAccount();
+        if (tokenAddress == address(0)) revert Bank_InvalidToken();
+        if (amount == 0) revert Bank_ZeroAmount();
 
         // Transfiere los tokens desde el depositante al banco
         IERC20(tokenAddress).safeTransferFrom(msg.sender, address(this), amount);
-        
+
         // Acredita los fondos a la subcuenta
         accountBalances[accountId][tokenAddress] += amount;
 
@@ -90,29 +99,55 @@ contract LinealQorumBank is LinealQorum {
     }
 
     /**
-     * @notice Libera tokens desde una cuenta específica de la reserva.
-     * Requiere MultiSig Post-Cuántico de los guardianes del banco.
+     * @notice Libera tokens desde una cuenta específica de la reserva hacia el exterior.
+     * Requiere MultiSig Post-Cuántico de los guardianes del banco (quorum de máquinas).
      */
     function release(
-        address accountId,
+        bytes32 accountId,
         address tokenAddress,
         address to,
         uint256 amount,
         bytes32 reason
     ) external onlyMachines {
-        require(accountId != address(0), "ReserveBank: invalid account");
-        require(tokenAddress != address(0), "ReserveBank: invalid token");
+        if (accountId == bytes32(0)) revert Bank_InvalidAccount();
+        if (tokenAddress == address(0)) revert Bank_InvalidToken();
         require(to != address(0), "ReserveBank: invalid recipient");
-        require(amount > 0, "ReserveBank: amount = 0");
-        require(accountBalances[accountId][tokenAddress] >= amount, "ReserveBank: insufficient account balance");
+        if (amount == 0) revert Bank_ZeroAmount();
+        if (accountBalances[accountId][tokenAddress] < amount) revert Bank_InsufficientBalance();
 
         bytes32 txHash = _computeActionHash("release", abi.encode(accountId, tokenAddress, to, amount, reason));
         if (!confirmMachines(txHash, "release")) return;
-            // Descuenta de la subcuenta antes de transferir para evitar reentrancia lógica
-            accountBalances[accountId][tokenAddress] -= amount;
-            
-            IERC20(tokenAddress).safeTransfer(to, amount);
-            emit TokensReleased(accountId, tokenAddress, msg.sender, to, amount, reason);
+
+        // Descuenta de la subcuenta antes de transferir para evitar reentrancia lógica
+        accountBalances[accountId][tokenAddress] -= amount;
+
+        IERC20(tokenAddress).safeTransfer(to, amount);
+        emit TokensReleased(accountId, tokenAddress, msg.sender, to, amount, reason);
+    }
+
+    /**
+     * @notice Mueve fondos entre dos subcuentas del MISMO banco, sin sacar tokens del contrato.
+     * Solo puede ser llamada por la Institución dueña de este banco (que ya exige su propio
+     * quorum de signers antes de invocar esta función — ver LinealInstitution.moveFundsToSubAccount).
+     * @dev No requiere quorum acá porque el quorum ya se validó en la Institución que llama.
+     */
+    function internalTransfer(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        address tokenAddress,
+        uint256 amount
+    ) external {
+        if (msg.sender != institutionAddress) revert Bank_Unauthorized();
+        if (fromAccount == bytes32(0) || toAccount == bytes32(0)) revert Bank_InvalidAccount();
+        require(fromAccount != toAccount, "ReserveBank: same account");
+        if (tokenAddress == address(0)) revert Bank_InvalidToken();
+        if (amount == 0) revert Bank_ZeroAmount();
+        if (accountBalances[fromAccount][tokenAddress] < amount) revert Bank_InsufficientBalance();
+
+        accountBalances[fromAccount][tokenAddress] -= amount;
+        accountBalances[toAccount][tokenAddress] += amount;
+
+        emit InternalTransfer(fromAccount, toAccount, tokenAddress, amount);
     }
 
     /**
@@ -121,23 +156,20 @@ contract LinealQorumBank is LinealQorum {
      */
     function executeTransactionRelease(bytes32 txId) external {
         require(msg.sender == transactionManager, "ReserveBank: Unauthorized caller");
-        
-        // Obtener detalles de la transacción desde el gestor
+
         (
             address to,
             uint256 amount,
             bool executed,
-            address fromAccount,
+            bytes32 fromAccount,
             address tokenAddress
         ) = ILinealTransactions(transactionManager).getTransactionForBank(txId);
 
         require(executed, "ReserveBank: Transaction not executed in manager");
         require(accountBalances[fromAccount][tokenAddress] >= amount, "ReserveBank: Insufficient balance in subaccount");
 
-        // Descontar balance
         accountBalances[fromAccount][tokenAddress] -= amount;
 
-        // Transferencia Real
         IERC20(tokenAddress).safeTransfer(to, amount);
 
         emit TokensReleased(fromAccount, tokenAddress, msg.sender, to, amount, txId);
@@ -146,7 +178,7 @@ contract LinealQorumBank is LinealQorum {
     /**
      * @notice Devuelve el balance actual de una cuenta (subfondo) específica.
      */
-    function accountBalance(address accountId, address tokenAddress) external view returns (uint256) {
+    function accountBalance(bytes32 accountId, address tokenAddress) external view returns (uint256) {
         return accountBalances[accountId][tokenAddress];
     }
 
@@ -164,7 +196,7 @@ interface ILinealTransactions {
         address to,
         uint256 amount,
         bool executed,
-        address fromAccount,
+        bytes32 fromAccount,
         address tokenAddress
     );
 }

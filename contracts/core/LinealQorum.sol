@@ -21,7 +21,6 @@ abstract contract LinealQorum {
     mapping(bytes32 => bool) public isExecuted;
     mapping(address => bytes32) public quantumCommitments;
     mapping(address => uint8) public signerType;
-    mapping(bytes32 => bool) public usedNullifiers;
     mapping(bytes32 => uint256) public machineConfirmations;
     mapping(bytes32 => uint256) public institutionConfirmations;
     mapping(bytes32 => uint256) public humanConfirmations;
@@ -50,13 +49,12 @@ abstract contract LinealQorum {
     event ActionProposed(bytes32 indexed txHash, address indexed proposer, string actionType);
     event ActionConfirmed(bytes32 indexed txHash, address indexed signer);
     event ActionExecuted(bytes32 indexed txHash);
-    event SignersRotated(address[] newSigners, uint256 newRequired);
     event GuardianUpdated(address newGuardian);
     event QuantumCommitmentUpdated(address indexed signer, bytes32 commitment);
     event RecoveryProposed(bytes32 indexed recoveryHash, address indexed proposer);
     event RecoveryConfirmed(bytes32 indexed recoveryHash, address indexed confirmer, uint256 confirmations);
     event RecoveryExecuted(bytes32 indexed recoveryHash);
-    
+
     modifier onlySigner() {
         require(signerType[msg.sender] != 0, "not signer");
         _;
@@ -93,7 +91,7 @@ abstract contract LinealQorum {
     function _isHuman(address account) internal view returns (bool) {
         return signerType[account] == 3;
     }
-        
+
     function _canParticipate(address signer) internal view returns (bool) {
         uint8 t = signerType[signer];
         return (t == 1 || t == 2 || t == 3); // machine, institution o human
@@ -113,7 +111,6 @@ abstract contract LinealQorum {
         require(_operators.length >= _requiredOperators, "humans < required");
         require(_requiredQorumServers > 0, "machines req = 0");
         require(_requiredInstitutionsServers > 0, "inst req = 0");
-        require(_requiredOperators >= 0, "humans req < 0");
         require(_recoveryQuorum > 0, "invalid recovery quorum");
 
         requiredMachines = _requiredQorumServers;
@@ -146,7 +143,6 @@ abstract contract LinealQorum {
                 humans.push(h);
             }
         }
-
     }
 
     function proposeRecovery(
@@ -179,7 +175,6 @@ abstract contract LinealQorum {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
         require(proposal.proposedAt == 0, "proposal exists");
 
-        // SOLO GUARDAR (NO mutar mappings aquí)
         proposal.newMachines = _newMachines;
         proposal.newInstitutions = _newInstitutions;
         proposal.newHumans = _newHumans;
@@ -217,35 +212,26 @@ abstract contract LinealQorum {
 
         proposal.executed = true;
 
-        // ① PRIMERO — limpiar estado viejo
         for (uint i = 0; i < machines.length; i++) {
-            address m = machines[i];
-            signerType[m] = 0;
+            signerType[machines[i]] = 0;
         }
         for (uint i = 0; i < institutions.length; i++) {
-            address inst = institutions[i];
-            signerType[inst] = 0;
+            signerType[institutions[i]] = 0;
         }
         for (uint i = 0; i < humans.length; i++) {
-            address h = humans[i];
-            signerType[h] = 0;
+            signerType[humans[i]] = 0;
         }
 
-        // ② DESPUÉS — escribir nuevo estado
         for (uint i = 0; i < proposal.newMachines.length; i++) {
-            address m = proposal.newMachines[i];
-            signerType[m] = 1;
+            signerType[proposal.newMachines[i]] = 1;
         }
         for (uint i = 0; i < proposal.newInstitutions.length; i++) {
-            address inst = proposal.newInstitutions[i];
-            signerType[inst] = 2;
+            signerType[proposal.newInstitutions[i]] = 2;
         }
         for (uint i = 0; i < proposal.newHumans.length; i++) {
-            address h = proposal.newHumans[i];
-            signerType[h] = 3;
+            signerType[proposal.newHumans[i]] = 3;
         }
 
-        // ③ Reemplazar arrays
         machines     = proposal.newMachines;
         institutions = proposal.newInstitutions;
         humans       = proposal.newHumans;
@@ -255,17 +241,6 @@ abstract contract LinealQorum {
         requiredHumans       = proposal.newRequiredHumans;
 
         emit RecoveryExecuted(recoveryHash);
-    }
-
-    function getSignerType(address account) public view returns (uint8) {
-        return signerType[account]; // 0 = none, 1 = machine, 2 = inst, 3 = human
-    }
-
-    function canExecute(bytes32 txHash) public view returns (bool) {
-        return (
-            machineConfirmations[txHash] >= 2 &&
-            humanConfirmations[txHash] >= 1
-        );
     }
 
     function _isFullyConfirmed(bytes32 txHash) internal view returns (bool) {
@@ -288,9 +263,6 @@ abstract contract LinealQorum {
         identityContract = _identityContract;
     }
 
-    // ═══════════════════════════════════════════════
-    // CORE ZK
-    // ═══════════════════════════════════════════════
     function _isSigner(address account) public view returns (bool) {
         return signerType[account] != 0;
     }
@@ -346,11 +318,6 @@ abstract contract LinealQorum {
         return _confirmActionFor(txHash, signer, actionType);
     }
 
-
-    function getActionNonce(string memory actionType) public view returns (uint256) {
-        return actionNonce[actionType];
-    }
-
     function _computeActionHash(
         string memory actionType,
         bytes memory params
@@ -381,17 +348,8 @@ abstract contract LinealQorum {
         } else if (sType == 2) {
             institutionConfirmations[txHash]++;
         } else if (sType == 3) {
-            // Validación de identidad para humanos
             if (identityContract != address(0)) {
-                uint8 requiredPerm;
-                if (confirmationCount[txHash] == 0) {
-                    // Es una PROPUESTA (Proposer)
-                    requiredPerm = 2; // PERM_PROPOSE (Operador+)
-                } else {
-                    // Es una CONFIRMACIÓN
-                    requiredPerm = 3; // PERM_CONFIRM (Agente+)
-                }
-
+                uint8 requiredPerm = (confirmationCount[txHash] == 0) ? 2 : 3;
                 require(
                     ILinealIdentity(identityContract).hasPermission(signer, requiredPerm),
                     "LQ: insufficient identity level"
