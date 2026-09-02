@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "contracts/core/LinealQorum.sol";
-import "contracts/interfaces/IQorumsToken.sol";
+import "../../core/LinealQorum.sol";
+import "../../interfaces/IQorumsToken.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 /**

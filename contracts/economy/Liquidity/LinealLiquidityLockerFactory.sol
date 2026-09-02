@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "contracts/economy/Liquidity/LinealLiquidityLocker.sol";
+import "../../economy/Liquidity/LinealLiquidityLocker.sol";
 /**
  * @title LinealLiquidityLockerFactory
  * @notice Fábrica para desplegar múltiples motores de liquidez/inflación.

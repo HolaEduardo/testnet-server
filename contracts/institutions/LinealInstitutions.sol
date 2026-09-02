@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "contracts/core/LinealQorum.sol";
-import "contracts/economy/banks/LinealQorumBank.sol";
+import "../core/LinealQorum.sol";
+import "../economy/banks/LinealQorumBank.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 /**
  * @notice Interfaz mínima para invocar mint en la identidad vinculada.

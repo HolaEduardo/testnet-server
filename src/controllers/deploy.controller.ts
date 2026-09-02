@@ -42,13 +42,12 @@ export class DeployController {
     @Body('institutions') institutions: any,
     @Body('operators') operators: any,
     @Body('linealDeployerAddress') linealDeployerAddress: any,
-    @Body('requiredSignatures') requiredSignatures: any,
   ) {
     if (!authHeader) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
     const wallet = await this.walletService.userConnectWithToken(authHeader);
-    return await this.linealIdentityService.deployLinealIdentity(wallet, machines, institutions, operators, requiredSignatures, linealDeployerAddress);
+    return await this.linealIdentityService.deployLinealIdentity(wallet, machines, institutions, operators, linealDeployerAddress);
   }
   @Post('/create-identity')
   async createIdentity(
@@ -64,5 +63,32 @@ export class DeployController {
     }
     const wallet = await this.walletService.userConnectWithToken(authHeader);
     return await this.linealIdentityService.createLinealIdentity(wallet, machines, institutions, operators, requiredSignatures, factoryAddress);
+  }
+
+  @Post('/deploy-economy')
+  async deployEconomy(
+    @Headers('authorization') authHeader: string,
+    @Body('coinName') coinName: string,
+    @Body('coinSymbol') coinSymbol: string,
+    @Body('institutionName') institutionName: string,
+    @Body('usdcAddress') usdcAddress: string,
+    @Body('machines') machines: any,
+    @Body('institutions') institutions: any,
+    @Body('operators') operators: any,
+  ) {
+    if (!authHeader) {
+      throw new BadRequestException('Authorization Bearer token is required');
+    }
+    const wallet = await this.walletService.userConnectWithToken(authHeader);
+    return await this.deploymentService.deployEconomySystem(
+      wallet,
+      coinName,
+      coinSymbol,
+      institutionName,
+      usdcAddress,
+      machines,
+      institutions,
+      operators
+    );
   }
 }

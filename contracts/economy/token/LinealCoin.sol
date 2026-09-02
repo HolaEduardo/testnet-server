@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "contracts/core/LinealQorum.sol";
+import "../../core/LinealQorum.sol";
 
 /**
  * @title CLPStablecoin

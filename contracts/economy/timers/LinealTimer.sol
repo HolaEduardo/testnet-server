@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "contracts/core/LinealQorum.sol";
+import "../../core/LinealQorum.sol";
 /**
  * @title LPTimelock
  * @notice Contrato para bloquear el 50% de los tokens destinados a Liquidity & MM.

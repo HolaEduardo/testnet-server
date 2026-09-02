@@ -59,7 +59,6 @@ export class LinealIdentityService {
     machines: `0x${string}`[],
     institutions: `0x${string}`[],
     operators: `0x${string}`[],
-    requiredSignatures: number,
     linealDeployerAddress: `0x${string}`,
   ) {
     await this._ensureInitialized();
@@ -80,9 +79,9 @@ export class LinealIdentityService {
         machines, machines.length,
         institutions, institutions.length,
         operators, operators.length,
-        requiredSignatures,
+        5,
       ],
-      nameContract: 'LinealIdentityFactory',
+      nameContract: 'LinealIdentity',
       deployFactoryAddress: linealDeployerAddress,
     });
 
@@ -102,16 +101,15 @@ export class LinealIdentityService {
             functionName: 'deploy',
             args: [factoryContract.bytecode, factoryContract.salt],
           }],
-          operationName: 'DeployLinealIdentityFactory',
+          operationName: 'DeployLinealIdentity',
         });
         return this.serializeBigInt({
           status: 'executing',
-          contract: 'LinealIdentityFactory',
+          contract: 'LinealIdentity',
           address: factoryContract.address,
           userOpHash: factoryResult.userOperationHash,
           transactionHash: factoryResult.transactionHash,
           signers: { machines, institutions, operators },
-          requiredSignatures,
         });
       } catch (error: any) {
         const errorMessage = error.message || '';
@@ -185,8 +183,7 @@ export class LinealIdentityService {
       status: 'completed',
       contract: 'LinealIdentityFactory',
       address: factoryContract.address,
-      signers: { machines, institutions, operators },
-      requiredSignatures,
+      signers: { machines, institutions, operators }
     });
   }
 

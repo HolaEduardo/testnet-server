@@ -2,9 +2,9 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/utils/Pausable.sol";
-import "contracts/interfaces/IQorumsToken.sol";
-import "contracts/interfaces/IMetricsAdapter.sol";
-import "contracts/core/LinealQorum.sol";
+import "../../interfaces/IQorumsToken.sol";
+import "../../interfaces/IMetricsAdapter.sol";
+import "../../core/LinealQorum.sol";
 
 /**
  * @title Lineal Liquidity by Lineal Qorum Protocol
