@@ -6,7 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "build": "NODE_OPTIONS=--max-old-space-size=2048 nest build",
+    "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
@@ -21,8 +21,9 @@
   },
   "dependencies": {
     "@linealqorumfinternet/js": "^1.0.0",
+    "@metamask/smart-accounts-kit": "^2.0.0",
     "@nestjs/cli": "^11.0.24",
-    "@nestjs/common": "^11.1.13",
+    "@nestjs/common": "^11.2.3",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.1.13",
     "@nestjs/platform-express": "^11.1.13",
@@ -30,6 +31,8 @@
     "@openzeppelin/contracts": "^5.6.1",
     "@types/node": "^25.2.3",
     "@web3auth/node-sdk": "^6.0.0",
+    "axios": "^1.20.0",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "hardhat": "^3.15.0",
     "viem": "^2.55.15"
@@ -59,6 +62,5 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "patch-package": "^8.0.1"
-  },
-  "type": "module"
+  }
 }

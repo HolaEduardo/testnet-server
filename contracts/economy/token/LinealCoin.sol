@@ -54,16 +54,16 @@ contract LinealCoin is ERC20, LinealQorum {
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
     )
-        ERC20(name, symbol)
-        LinealQorum(_machines, _requiredMachines, _institutions, _requiredInstitutions, _humans, _requiredHumans, _recoveryQuorum)
+    ERC20(name, symbol)
+    LinealQorum(_machines, _requiredMachines, _institutions, _requiredInstitutions, _humans, _requiredHumans, _recoveryQuorum)
     {}
 
-    function setReserveBank(address _reserveBank) external onlySigner {
+    function setReserveBank(address _reserveBank) external onlyMachines {
         require(reserveBank == address(0), "CLP: Reserve bank already set");
         require(_reserveBank != address(0), "CLP: Invalid reserve bank address");
 
         bytes32 txHash = _computeActionHash("setReserveBank", abi.encode(_reserveBank));
-        if (confirm(txHash, "setReserveBank")) {
+        if (confirmMachines(txHash, "setReserveBank")) {
             reserveBank = _reserveBank;
             emit ReserveBankSet(_reserveBank);
         }
@@ -74,12 +74,12 @@ contract LinealCoin is ERC20, LinealQorum {
     function mint(
         uint256 amount,
         bytes32 depositReference
-    ) external onlySigner {
+    ) external onlyMachines {
         require(reserveBank != address(0), "Bank Not Linked");
         require(amount > 0, "CLP: Amount must be > 0");
 
         bytes32 txHash = _computeActionHash("mint", abi.encode(amount, depositReference));
-        if (confirm(txHash, "mint")) {
+        if (confirmMachines(txHash, "mint")) {
             _mint(reserveBank, amount);
             emit Minted(reserveBank, amount, depositReference, msg.sender, block.timestamp);
         }

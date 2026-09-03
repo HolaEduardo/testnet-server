@@ -8,7 +8,7 @@ const CONTRACT_FOLDERS: Record<string, string> = {
   LinealDeployer: 'core',
   LinealQorum: 'core',
   LinealIdentity: 'identity',
-  LinealIdentityFactory: 'identity',
+  LinealInstitution: 'institution',
 };
 
 @Injectable()

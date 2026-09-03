@@ -12,16 +12,20 @@ import {LinealIdentityService} from "./services/deployService/linealIdentity.ser
 import {IdentityService} from "./services/userServices/linealIdentity.service";
 import {UserController} from "./controllers/userController.controller";
 import { MessageSignerService } from './services/signingServices/messageSigner.service';
+import {InstitutionalController} from "./controllers/institutionalController.controller";
+import { LinealInstitutionalService } from './services/institutionalServices/linealInstitutional.service';
 
 @Module({
   imports: [],
   controllers: [
     DeployController,
       WalletController,
-      UserController
+      UserController,
+    InstitutionalController
   ],
   providers: [
     WalletService,
+    LinealInstitutionalService,
     CallsService,
     ArtifactsService,
     SignerService,

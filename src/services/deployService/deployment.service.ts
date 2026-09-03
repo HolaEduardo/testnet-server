@@ -4,7 +4,7 @@ import { ConnectedWallet } from '../../interfaces/wallet.interface';
 
 import * as LinealDeployerArtifact from '../../../artifacts/contracts/core/LinealDeployer.sol/LinealDeployer.json';
 import * as LinealCoinArtifact from '../../../artifacts/contracts/economy/token/LinealCoin.sol/LinealCoin.json';
-import * as LinealInstitutionArtifact from '../../../artifacts/contracts/institutions/LinealInstitutions.sol/LinealInstitution.json';
+import * as LinealInstitutionArtifact from '../../../artifacts/contracts/institution/LinealInstitution.sol/LinealInstitution.json';
 import * as LinealIdentityArtifact from '../../../artifacts/contracts/identity/LinealIdentity.sol/LinealIdentity.json';
 
 @Injectable()
@@ -82,7 +82,7 @@ export class DeploymentService {
         const chain = (await import('viem/chains')).baseSepolia;
 
         // 1. Deploy LinealCoin
-        this.logger.log('[1/3] Deployando LinealCoin...');
+        this.logger.log('[1/3] Deployando LinealCoin...', serverWallet.eoaAccount.address);
         const coinHash = await serverWallet.walletClient.deployContract({
             abi: LinealCoinArtifact.abi,
             bytecode: LinealCoinArtifact.bytecode as Hex,

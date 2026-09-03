@@ -26,7 +26,6 @@ export class LinealIdentityService {
     this.logger.log('Initializing LinealIdentityService...');
 
     this.deployArtifact = await this.artifactsService.getArtifactByName('LinealDeployer');
-    this.factoryArtifact = await this.artifactsService.getArtifactByName('LinealIdentityFactory');
     this.identityArtifact = await this.artifactsService.getArtifactByName('LinealIdentity');
     this.isInitialized = true;
     this.logger.log('LinealIdentityService initialized successfully');

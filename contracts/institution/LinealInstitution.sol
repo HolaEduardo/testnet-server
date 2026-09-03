@@ -53,14 +53,14 @@ contract LinealInstitution is LinealQorum {
         uint256 _recoveryQuorum,
         address _usdc
     ) LinealQorum(
-            _machines,
-            _requiredMachines,
-            _institutions,
-            _requiredInstitutions,
-            _humans,
-            _requiredHumans,
-            _recoveryQuorum
-        ) {
+    _machines,
+    _requiredMachines,
+    _institutions,
+    _requiredInstitutions,
+    _humans,
+    _requiredHumans,
+    _recoveryQuorum
+    ) {
         require(_usdc != address(0), "Factory: invalid USDC address");
 
 
@@ -84,21 +84,21 @@ contract LinealInstitution is LinealQorum {
         beneficiary = address(bank);
     }
 
-    function linkIdentity(address _identityAddress) external onlySigner {
+    function linkIdentity(address _identityAddress) external onlyMachines {
         if (identityContract_ != address(0)) revert IdentityAlreadyLinked();
         if (_identityAddress == address(0)) revert InvalidIdentityAddress();
 
         bytes32 txHash = _computeActionHash("linkIdentity", abi.encode(_identityAddress));
-        if (!confirm(txHash, "linkIdentity")) return;
+        if (!confirmMachines(txHash, "linkIdentity")) return;
 
         identityContract_ = _identityAddress;
         emit IdentityLinked(_identityAddress);
     }
 
-    function issueIdentity(string calldata username, string calldata imageURI) external {
+    function issueIdentity(string calldata username, string calldata imageURI) external onlyMachines {
         if (identityContract_ == address(0)) revert IdentityNotLinked();
-        bool ok = usdc.transferFrom(msg.sender, beneficiary, CREATION_FEE);
-        if (!ok) revert PaymentFailed();
+        bytes32 txHash = _computeActionHash("issueIdentity", abi.encode(username));
+        if (!confirmMachines(txHash, "issueIdentity")) return;
         try ILinealIdentityMinter(identityContract_).mintProfile(msg.sender, username, imageURI) {
             emit ProfileIssued(msg.sender, username, imageURI);
         } catch {
@@ -110,9 +110,9 @@ contract LinealInstitution is LinealQorum {
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.
      */
-    function createSubAccount(string calldata accountName) external onlySigner {
+    function createSubAccount(string calldata accountName) external onlyMachines {
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
-        if (confirm(txHash, "createSubAccount")) {
+        if (confirmMachines(txHash, "createSubAccount")) {
             bytes32 accountId = keccak256(
                 abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
             );
