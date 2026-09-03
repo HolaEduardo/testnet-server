@@ -96,6 +96,8 @@ contract LinealInstitution is LinealQorum {
 
     function issueIdentity(string calldata username, string calldata imageURI) external {
         if (identityContract_ == address(0)) revert IdentityNotLinked();
+        uint256 allowance = usdc.allowance(msg.sender, address(this));
+        require(allowance >= IDENTITY_FEE, "ERC20: insufficient allowance");
         bool paid = usdc.transferFrom(msg.sender, address(institutionBank), IDENTITY_FEE);
         if (!paid) revert PaymentFailed();
         try ILinealIdentityMinter(identityContract_).mintProfile(msg.sender, username, imageURI) {
