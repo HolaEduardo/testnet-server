@@ -56,10 +56,6 @@ class OperationSenderService {
    */
   async executeFromService(wallet: ConnectedWallet | any, calls: CallParams[], operationName?: string) {
     try {
-      if (!wallet.exists) {
-        throw new Error(`Wallet not found for server`);
-      }
-
       this.logger.log(`📍 SmartAccount: ${wallet.smartAccount.address}`);
 
       // Verificar si la SmartAccount está desplegada
@@ -110,7 +106,7 @@ class OperationSenderService {
 
       // Esperar confirmación con polling
       const TIMEOUT_MS = 180000;
-      const POLL_INTERVAL_MS = 30000;
+      const POLL_INTERVAL_MS = 2000;
       const startTime = Date.now();
       let receipt: UserOpReceipt | null = null;
       let attempts = 0;
@@ -123,7 +119,7 @@ class OperationSenderService {
           });
           if (receipt) {
             this.logger.log(
-              `✅ Confirmed in tx: ${receipt.receipt.transactionHash}`,
+              `Confirmed in tx: ${receipt.receipt.transactionHash}`,
             );
             break;
           }

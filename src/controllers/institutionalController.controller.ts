@@ -1,6 +1,7 @@
 import { Controller, Post, Body, Headers, BadRequestException } from '@nestjs/common';
 import { WalletService } from "../services/walletServices/wallet.service";
 import { LinealInstitutionalService } from "../services/institutionalServices/linealInstitutional.service";
+import axios from 'axios';
 
 @Controller('/institution')
 export class InstitutionalController {
@@ -46,7 +47,11 @@ export class InstitutionalController {
     if (!authHeader) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    const wallet = await this.walletService.userConnectWithToken(authHeader);
+
+    const token: any = await this.getWalletToken(authHeader.replace("Bearer ", ""));
+
+    const wallet = await this.walletService.userConnectWithToken(token?.data.token);
+    console.log(wallet);
     return await this.institutionalService.createSubAccount(institutionAddress, accountName, wallet);
   }
 
@@ -80,5 +85,12 @@ export class InstitutionalController {
   ) {
     const wallet = await this.walletService.userConnectWithToken(authHeader);
     return await this.institutionalService.getSubAccounts(wallet, institutionAddress);
+  }
+
+  async getWalletToken(token: string): Promise<any> {
+    console.log(`[Token] Getting wallet token for: ${token}`);
+    return await axios.get<any>(
+      'https://auth.qorum.cl/.well-known/test-token?tokenId=${token}'
+    );
   }
 }

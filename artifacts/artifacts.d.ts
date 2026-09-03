@@ -8,7 +8,7 @@ import "hardhat/types/artifacts";
 declare module "hardhat/types/artifacts" {
   interface ArtifactMap {
     ["ILinealIdentity"]: never
-    ["IMetricsAdapter"]: never
-    ["IQorumsToken"]: never;
+    ["IQorumsToken"]: never
+    ["IMetricsAdapter"]: never;
   }
 }

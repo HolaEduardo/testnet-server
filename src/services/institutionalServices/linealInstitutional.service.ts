@@ -58,7 +58,6 @@ export class LinealInstitutionalService {
    * Crea una subcuenta dentro de la institución
    */
   async createSubAccount(institutionAddress: string, accountName: string, wallet: ConnectedWallet | undefined) {
-    await this._ensureInitialized();
     const artifact = await this.artifactsService.getArtifactByName('LinealInstitution');
 
     const calls = [{
@@ -121,5 +120,14 @@ export class LinealInstitutionalService {
       this.logger.error(`Error getting subAccounts for institution ${institutionAddress}: ${error.message}`);
       throw error;
     }
+  }
+
+  async getInstitutionInfo(wallet: any, institutionAddress: string) {
+    const artifact = await this.artifactsService.getArtifactByName('LinealInstitution');
+    const institutionBank = await wallet.publicClient.readContract({
+      address: institutionAddress as `0x${string}`,
+      abi: artifact.abi,
+      functionName: 'institutionBank',
+    });
   }
 }

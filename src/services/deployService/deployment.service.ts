@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {type Hex, WalletClient} from 'viem';
+import {type Hex} from 'viem';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { ethers } from "ethers";
 
 import * as LinealDeployerArtifact from '../../../artifacts/contracts/core/LinealDeployer.sol/LinealDeployer.json';
 import * as LinealCoinArtifact from '../../../artifacts/contracts/economy/token/LinealCoin.sol/LinealCoin.json';
@@ -10,6 +11,10 @@ import * as LinealIdentityArtifact from '../../../artifacts/contracts/identity/L
 @Injectable()
 export class DeploymentService {
     private readonly logger = new Logger(DeploymentService.name);
+
+    constructor(
+    ) {
+    }
     async deploySeedInfrastructure(serverWallet: ConnectedWallet, machines: string[], institutions: string[], operators: string[]) {
         // ── Guards de entrada ──────────────────────────────────────
         this.logger.log('Desplegando infraestructura génesis...');
@@ -67,6 +72,25 @@ export class DeploymentService {
         return result;
     }
 
+    async getBankAddress(contractAddress: string, provider: ethers.Provider): Promise<string> {
+        // ABI del contrato LinealInstitution
+        const abi = [
+            "function institutionBank() public view returns (address)"
+        ];
+
+        // Crear una instancia del contrato
+        const contract = new ethers.Contract(contractAddress, abi, provider);
+
+        this.logger.log(`Verificando estado de institutionBank en el contrato: ${contractAddress}`);
+        try {
+            const bankAddress = await contract.institutionBank();
+            this.logger.log(`Dirección obtenida de institutionBank: ${bankAddress}`);
+            return bankAddress;
+        } catch (error) {
+            this.logger.error(`Error al obtener institutionBank: ${error.message}`);
+            throw new Error('No se pudo obtener la dirección de institutionBank. Verifique el contrato.');
+        }
+    }
     async deployEconomySystem(
         serverWallet: ConnectedWallet,
         coinName: string,
@@ -83,6 +107,14 @@ export class DeploymentService {
 
         // 1. Deploy LinealCoin
         this.logger.log('[1/3] Deployando LinealCoin...', serverWallet.eoaAccount.address);
+        console.log('[LinealDeployer]', coinName);
+        console.log('[LinealDeployer]', institutions);
+        console.log('[LinealCoinArtifact]', usdcAddress);
+        console.log('[LinealCoinArtifact]', machines);
+        console.log('[LinealCoinArtifact]', institutions);
+        console.log('[LinealIdentityArtifact]', operators);
+
+
         const coinHash = await serverWallet.walletClient.deployContract({
             abi: LinealCoinArtifact.abi,
             bytecode: LinealCoinArtifact.bytecode as Hex,
@@ -97,7 +129,7 @@ export class DeploymentService {
                 3,
                 operators,
                 3,
-                3
+                6
             ],
         });
         const coinReceipt = await publicClient.waitForTransactionReceipt({ hash: coinHash });
@@ -124,8 +156,17 @@ export class DeploymentService {
         });
         const instReceipt = await publicClient.waitForTransactionReceipt({ hash: instHash });
         this.logger.log(`LinealInstitution: ${instReceipt.contractAddress}`);
-
-        // 3. Deploy LinealIdentity
+        const rpcUrl = chain.rpcUrls.default.http[0];
+        if (!rpcUrl) {
+            throw new Error('No se encontró una URL RPC válida en la configuración de la cadena.');
+        }
+        const contractAddress = instReceipt.contractAddress;
+        if (!contractAddress) {
+            throw new Error('No se encontró una dirección de contrato válida para LinealInstitution.');
+        }
+        const institutionBank = await this.getBankAddress(contractAddress, new ethers.JsonRpcProvider(rpcUrl));
+        // 3. Deploy Linea
+        // lIdentity
         this.logger.log('[3/3] Deployando LinealIdentity...');
         const idHash = await serverWallet.walletClient.deployContract({
             abi: LinealIdentityArtifact.abi,
@@ -146,6 +187,7 @@ export class DeploymentService {
             linealCoinAddress: coinReceipt.contractAddress,
             linealInstitutionAddress: instReceipt.contractAddress,
             linealIdentityAddress: idReceipt.contractAddress,
+            linealQorumBankAddress: institutionBank,
             deployedAt: new Date().toISOString(),
         };
 

@@ -80,11 +80,21 @@ export class WalletService {
             );
         }
 
-        const token = tokenId.replace("Bearer ", "");
+        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
 
+        // Si es un token de prueba (como "somosqorum") y no un JWT real (que siempre tiene puntos)
+        if (!token.includes('.')) {
+            const axios = require('axios');
+            this.logger.debug(`Fetching test token for ID: ${token}`);
+            const response = await axios.get(`https://auth.qorum.cl/.well-known/test-token?tokenId=${token}`);
+            token = response.data.token;
+        }
+
+        this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
+        
         const result = (await this.web3auth.connect({
             authConnectionId: this.VERIFIER_NAME,
-            idToken: token as string,
+            idToken: token,
         })) as Web3AuthConnectResult;
         const privateKeyHex = await result.provider.request({
             method: 'private_key',

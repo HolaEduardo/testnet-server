@@ -22,11 +22,11 @@ contract LinealInstitution is LinealQorum {
 
     LinealQorumBank public immutable institutionBank;
     IERC20 public immutable usdc;
-    address public immutable beneficiary;
     address public identityContract_;
     uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
+    uint256 public constant IDENTITY_FEE = 5_000_000; // 5 USDC (6 decimales)
 
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
@@ -81,7 +81,6 @@ contract LinealInstitution is LinealQorum {
         institutionBank = bank;
         emit BankLinked(address(bank));
         usdc = IERC20(_usdc);
-        beneficiary = address(bank);
     }
 
     function linkIdentity(address _identityAddress) external onlyMachines {
@@ -95,10 +94,10 @@ contract LinealInstitution is LinealQorum {
         emit IdentityLinked(_identityAddress);
     }
 
-    function issueIdentity(string calldata username, string calldata imageURI) external onlyMachines {
+    function issueIdentity(string calldata username, string calldata imageURI) external {
         if (identityContract_ == address(0)) revert IdentityNotLinked();
-        bytes32 txHash = _computeActionHash("issueIdentity", abi.encode(username));
-        if (!confirmMachines(txHash, "issueIdentity")) return;
+        bool paid = usdc.transferFrom(msg.sender, address(institutionBank), IDENTITY_FEE);
+        if (!paid) revert PaymentFailed();
         try ILinealIdentityMinter(identityContract_).mintProfile(msg.sender, username, imageURI) {
             emit ProfileIssued(msg.sender, username, imageURI);
         } catch {
@@ -151,5 +150,12 @@ contract LinealInstitution is LinealQorum {
      */
     function getSubAccounts() external view returns (bytes32[] memory) {
         return subAccountIds;
+    }
+
+    /**
+     * @notice Devuelve la dirección del banco vinculado a esta institución.
+     */
+    function getInstitutionBank() external view returns (address) {
+        return address(institutionBank);
     }
 }

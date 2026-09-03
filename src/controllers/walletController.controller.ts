@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Headers, Query } from '@nestjs/comm
 import { WalletService } from "../services/walletServices/wallet.service";
 import { MessageSignerService } from '../services/signingServices/messageSigner.service';
 import OperationSenderService from '../services/signingServices/operationSender.service';
+import axios from 'axios';
 
 const ERC20_TRANSFER_ABI = [
   {
@@ -27,8 +28,18 @@ export class WalletController {
 
   @Get('me')
   async getTransactionStatus(@Headers('authorization') authHeader: string) {
-    return await this.walletService.userConnectWithToken(authHeader, true);
+    const token: any = await this.getWalletToken(authHeader);
+    const wallet = await this.walletService.userConnectWithToken(token.data.token);
+    return {
+      address: wallet.smartAccount.address,
+      eoaAddress: wallet.eoaAccount.address
+    }
   }
+  async getWalletToken(token: string): Promise<any> {
+    console.log(`[Token] Getting wallet token for:${token}`);
+    return  await axios.get(`https://auth.qorum.cl/.well-known/test-token?tokenId=${token.replace("Bearer ", "").trim().replace(/\s+/g, '')}`);
+  }
+
 
   @Post('sign-message')
   async signMessage(
