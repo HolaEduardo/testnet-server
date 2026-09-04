@@ -126,7 +126,7 @@ abstract contract LinealQorum {
         uint256 _newRequiredInstitutions,
         address[] memory _newHumans,
         uint256 _newRequiredHumans
-    ) external onlySigner returns (bytes32 recoveryHash) {
+    ) external onlyQorum returns (bytes32 recoveryHash) {
         require(_newRequiredMachines > 0 && _newMachines.length >= _newRequiredMachines, "LQ: invalid machines");
         require(_newRequiredInstitutions > 0 && _newInstitutions.length >= _newRequiredInstitutions, "LQ: invalid inst");
         require(_newRequiredHumans > 0 && _newHumans.length >= _newRequiredHumans, "LQ: invalid humans");
@@ -163,7 +163,7 @@ abstract contract LinealQorum {
         emit RecoveryConfirmed(recoveryHash, msg.sender, 1);
     }
 
-    function confirmRecovery(bytes32 recoveryHash) external onlySigner {
+    function confirmRecovery(bytes32 recoveryHash) external onlyQorum {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
         require(proposal.proposedAt != 0, "LQ: proposal not found");
         require(!proposal.executed, "LQ: already executed");
@@ -175,7 +175,7 @@ abstract contract LinealQorum {
         emit RecoveryConfirmed(recoveryHash, msg.sender, proposal.confirmations);
     }
 
-    function executeRecovery(bytes32 recoveryHash) external onlySigner {
+    function executeRecovery(bytes32 recoveryHash) external onlyQorum {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
         require(proposal.proposedAt != 0, "LQ: not found");
         require(!proposal.executed, "LQ: already executed");
@@ -199,7 +199,7 @@ abstract contract LinealQorum {
         emit RecoveryExecuted(recoveryHash);
     }
 
-    function setGuardian(address _newGuardian) external virtual onlySigner {
+    function setGuardian(address _newGuardian) external virtual onlyQorum {
         require(_newGuardian != address(0), "LQ: invalid guardian");
         guardian = _newGuardian;
         emit GuardianUpdated(_newGuardian);
@@ -212,7 +212,7 @@ abstract contract LinealQorum {
         identityContract = _identityContract;
     }
 
-    function setCommitment(bytes32 _hash) external onlySigner {
+    function setCommitment(bytes32 _hash) external onlyQorum {
         require(_hash != bytes32(0), "LQ: invalid hash");
         quantumCommitments[msg.sender] = _hash;
         emit QuantumCommitmentUpdated(msg.sender, _hash);
@@ -332,11 +332,12 @@ abstract contract LinealQorum {
         }
     }
 
-    function _clearSigners(address[] storage storageArray) private {
-        for (uint256 i = 0; i < storageArray.length; i++) {
-            signerType[storageArray[i]] = 0;
+    function _clearSigners(uint8 typeId) private {
+        address[] storage arr = typeId == 1 ? machines : typeId == 2 ? institutions : humans;
+        for (uint256 i = 0; i < arr.length; i++) {
+            signerType[arr[i]] = 0;
         }
-        delete storageArray;
+        delete arr;
     }
 
     function _validateAddresses(address[] memory accounts) private pure {

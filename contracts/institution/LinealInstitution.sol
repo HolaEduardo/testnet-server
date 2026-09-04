@@ -6,7 +6,6 @@ import "../economy/banks/LinealQorumBank.sol";
 import "contracts/economy/token/LinealToken.sol";
 import "contracts/identity/LinealCitizens.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {Ownable} from "../../.deps/npm/@openzeppelin/contracts@5.6.1/access/Ownable.sol";
 /**
  * @notice Interfaz mínima para invocar mint en la identidad vinculada.
  *         Renombrada para no chocar con ILinealIdentity, ya declarada en LinealQorum.sol.

@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import "../../interfaces/IQorumsToken.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Ownable} from "../../../.deps/npm/@openzeppelin/contracts@5.6.1/access/Ownable.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 /**
  *
  * @title LinealQorumBank
@@ -20,6 +20,10 @@ contract LinealQorumBank is Ownable {
 
     // Sistema de Cuentas: accountId (bytes32, coincide con LinealInstitution.subAccountIds) => tokenAddress => balance
     mapping(bytes32 => mapping(address => uint256)) public accountBalances;
+
+    // Registro de subcuentas activas del banco  ← FALTABA
+    mapping(bytes32 => bool) public activeSubAccounts;
+    bytes32[] public subAccountIds;
 
     address public transactionManager;
 
@@ -57,15 +61,12 @@ contract LinealQorumBank is Ownable {
 
     constructor(
         address _institutionAddress
-    ) {
+    ) Ownable(_institutionAddress) {
         require(_institutionAddress != address(0), "ReserveBank: Invalid institution");
-        Ownable(_institutionAddress);
         institutionAddress = _institutionAddress;
     }
 
     function createSubAccount(string calldata accountName) external onlyOwner {
-        bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
-        if (confirmMachines(txHash, "createSubAccount")) {
             bytes32 accountId = keccak256(
                 abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
             );
@@ -73,10 +74,9 @@ contract LinealQorumBank is Ownable {
             activeSubAccounts[accountId] = true;
             subAccountIds.push(accountId);
             emit SubAccountCreated(accountId, accountName);
-        }
     }
 
-    function setTransactionManager(address _manager) external onlyGuardian {
+    function setTransactionManager(address _manager) external onlyOwner {
         transactionManager = _manager;
     }
 
@@ -115,10 +115,6 @@ contract LinealQorumBank is Ownable {
         require(to != address(0), "ReserveBank: invalid recipient");
         if (amount == 0) revert Bank_ZeroAmount();
         if (accountBalances[accountId][tokenAddress] < amount) revert Bank_InsufficientBalance();
-
-        bytes32 txHash = _computeActionHash("release", abi.encode(accountId, tokenAddress, to, amount, reason));
-        if (!confirmMachines(txHash, "release")) return;
-
         // Descuenta de la subcuenta antes de transferir para evitar reentrancia lógica
         accountBalances[accountId][tokenAddress] -= amount;
 

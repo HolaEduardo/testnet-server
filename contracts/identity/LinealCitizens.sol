@@ -43,7 +43,7 @@ contract LinealCitizens is ERC721, Ownable {
     error TokenDoesNotExist();
     error OwnershipLocked();
 
-    constructor(address _institution, string _identityCardName, string _identityCardSymbol)
+    constructor(address _institution, string  memory _identityCardName, string memory _identityCardSymbol)
         ERC721(_identityCardName, _identityCardSymbol)
         Ownable(_institution)
     {
