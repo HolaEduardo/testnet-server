@@ -5,7 +5,7 @@ import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Base64.sol";
 
-contract LinealIdentity is ERC721, Ownable {
+contract LinealCitizens is ERC721, Ownable {
 
     /// @notice La Institución dueña de este contrato de identidades. Fija de por vida.
     address public immutable institution;
@@ -43,8 +43,8 @@ contract LinealIdentity is ERC721, Ownable {
     error TokenDoesNotExist();
     error OwnershipLocked();
 
-    constructor(address _institution)
-        ERC721("Lineal Identity", "LI")
+    constructor(address _institution, string _identityCardName, string _identityCardSymbol)
+        ERC721(_identityCardName, _identityCardSymbol)
         Ownable(_institution)
     {
         require(_institution != address(0), "Institution: invalid address");
@@ -73,23 +73,23 @@ contract LinealIdentity is ERC721, Ownable {
     /**
      * @notice Mintea un perfil, asignando su SVG (hosteado en tu servidor) en el momento.
      * @param wallet          Wallet a la que se le emite el perfil.
-     * @param _username       Username del perfil.
+     * @param _name       Username del perfil.
      * @param _imageURI       URL completa al SVG en tu servidor (ej. "https://tuservidor.com/svg/abc123.svg").
      * @param _institutionName Nombre de la Institución que emite este perfil (queda grabado en el NFT).
      */
     function mintProfile(
         address wallet,
-        string calldata _username,
+        string calldata _name,
         string calldata _imageURI,
         string calldata _institutionName
     ) external onlyOwner {
         if (wallet == address(0)) revert InvalidWallet();
         if (walletToToken[wallet] != 0) revert ProfileAlreadyExists();
 
-        uint256 len = bytes(_username).length;
+        uint256 len = bytes(_name).length;
         if (len == 0) revert EmptyUsername();
         if (len > 32) revert UsernameTooLong();
-        if (usernameTaken[_username]) revert UsernameTaken();
+        if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
         if (bytes(_institutionName).length == 0) revert EmptyInstitutionName();
 
@@ -97,16 +97,16 @@ contract LinealIdentity is ERC721, Ownable {
         uint256 tokenId = tokenCounter;
 
         walletToToken[wallet] = tokenId;
-        usernameTaken[_username] = true;
+        usernameTaken[_name] = true;
 
         _mint(wallet, tokenId);
 
         Profile storage p = profiles[wallet];
-        p.username = _username;
+        p.username = _name;
         p.imageURI = _imageURI;
         p.institutionName = _institutionName;
 
-        emit ProfileMinted(tokenId, wallet, _username, _imageURI, _institutionName);
+        emit ProfileMinted(tokenId, wallet, _name, _imageURI, _institutionName);
     }
 
     /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
@@ -119,7 +119,7 @@ contract LinealIdentity is ERC721, Ownable {
     }
 
     function getProfile(address wallet) external view returns (
-        string memory _username,
+        string memory _name,
         string memory _imageURI,
         string memory _institutionName
     ) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSEDpragma solidity ^0.8.30;
 
-import "contracts/core/LinealQorum.sol";
+import "../../../contracts/governance/LinealQorum.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../interfaces/IQorumsToken.sol";
 import "../interfaces/IIncomeToken.sol";

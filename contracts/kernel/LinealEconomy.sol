@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "../../core/LinealQorum.sol";
+import "../../governance/LinealQorum.sol";
 
 /**
  * Neoquor - Tech Artisan

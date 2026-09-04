@@ -9,92 +9,87 @@ interface ILinealIdentity {
 }
 
 abstract contract LinealQorum {
-    uint256 public requiredMachines;
-    uint256 public requiredInstitutions;
-    uint256 public requiredHumans;
+    // 1 = Machine, 2 = Institution, 3 = Human
+    mapping(address => uint8) public signerType;
+
     address[] public machines;
     address[] public institutions;
     address[] public humans;
+
+    uint256 public requiredMachines;
+    uint256 public requiredInstitutions;
+    uint256 public requiredHumans;
+
     address public guardian;
+    address public identityContract;
+
     mapping(bytes32 => mapping(address => bool)) public isConfirmed;
     mapping(bytes32 => uint256) public confirmationCount;
     mapping(bytes32 => bool) public isExecuted;
-    mapping(address => bytes32) public quantumCommitments;
-    mapping(address => uint8) public signerType;
+
     mapping(bytes32 => uint256) public machineConfirmations;
     mapping(bytes32 => uint256) public institutionConfirmations;
     mapping(bytes32 => uint256) public humanConfirmations;
-    mapping(bytes32 => RecoveryProposal) private _recoveryProposals;
+
+    mapping(address => bytes32) public quantumCommitments;
+    mapping(string => uint256) public actionNonce;
+
     uint256 public recoveryQuorum;
     uint256 public constant RECOVERY_DELAY = 2 hours;
-    mapping(string => uint256) public actionNonce;
-    address public identityContract;
 
     struct RecoveryProposal {
         address[] newMachines;
         address[] newInstitutions;
         address[] newHumans;
-
         uint256 newRequiredMachines;
         uint256 newRequiredInstitutions;
         uint256 newRequiredHumans;
-
         uint256 proposedAt;
         uint256 confirmations;
         bool executed;
-
         mapping(address => bool) confirmedBy;
     }
+
+    mapping(bytes32 => RecoveryProposal) private _recoveryProposals;
 
     event ActionProposed(bytes32 indexed txHash, address indexed proposer, string actionType);
     event ActionConfirmed(bytes32 indexed txHash, address indexed signer);
     event ActionExecuted(bytes32 indexed txHash);
-    event GuardianUpdated(address newGuardian);
+    event GuardianUpdated(address indexed newGuardian);
     event QuantumCommitmentUpdated(address indexed signer, bytes32 commitment);
     event RecoveryProposed(bytes32 indexed recoveryHash, address indexed proposer);
     event RecoveryConfirmed(bytes32 indexed recoveryHash, address indexed confirmer, uint256 confirmations);
     event RecoveryExecuted(bytes32 indexed recoveryHash);
 
-    modifier onlySigner() {
-        require(signerType[msg.sender] != 0, "not signer");
+    modifier onlyQorum() {
+        require(signerType[msg.sender] != 0, "LQ: not signer");
         _;
     }
 
     modifier onlyMachines() {
-        require(signerType[msg.sender] == 1, "not machine");
+        require(signerType[msg.sender] == 1, "LQ: not machine");
         _;
     }
 
     modifier onlyInstitutions() {
-        require(signerType[msg.sender] == 2, "not institution");
+        require(signerType[msg.sender] == 2, "LQ: not institution");
+        _;
+    }
+
+    modifier onlyServers() {
+        uint8 sType = signerType[msg.sender];
+        require(sType == 1 || sType == 2, "LQ: not a server layer");
         _;
     }
 
     modifier onlyOperators() {
-        require(signerType[msg.sender] == 3, "not human");
+        require(signerType[msg.sender] == 3, "LQ: not human");
         _;
     }
 
     modifier onlyGuardian() {
-        require(msg.sender == guardian, "MultiSig: only guardian");
+        require(msg.sender == guardian, "LQ: only guardian");
         _;
-    }
-
-    function _isMachine(address account) internal view returns (bool) {
-        return signerType[account] == 1;
-    }
-
-    function _isInstitution(address account) internal view returns (bool) {
-        return signerType[account] == 2;
-    }
-
-    function _isHuman(address account) internal view returns (bool) {
-        return signerType[account] == 3;
-    }
-
-    function _canParticipate(address signer) internal view returns (bool) {
-        uint8 t = signerType[signer];
-        return (t == 1 || t == 2 || t == 3); // machine, institution o human
     }
 
     constructor(
@@ -106,43 +101,22 @@ abstract contract LinealQorum {
         uint256 _requiredOperators,
         uint256 _recoveryQuorum
     ) {
-        require(_qorumServers.length >= _requiredQorumServers, "machines < required");
-        require(_institutionsServers.length >= _requiredInstitutionsServers, "institutions < required");
-        require(_operators.length >= _requiredOperators, "humans < required");
-        require(_requiredQorumServers > 0, "machines req = 0");
-        require(_requiredInstitutionsServers > 0, "inst req = 0");
-        require(_recoveryQuorum > 0, "invalid recovery quorum");
+        require(_requiredQorumServers > 0 && _qorumServers.length >= _requiredQorumServers, "LQ: invalid machines req");
+        require(_requiredInstitutionsServers > 0 && _institutionsServers.length >= _requiredInstitutionsServers, "LQ: invalid inst req");
+        require(_recoveryQuorum > 0, "LQ: invalid recovery quorum");
 
         requiredMachines = _requiredQorumServers;
         requiredInstitutions = _requiredInstitutionsServers;
         recoveryQuorum = _recoveryQuorum;
 
         if (_operators.length > 0) {
+            require(_requiredOperators > 0 && _operators.length >= _requiredOperators, "LQ: invalid humans req");
             requiredHumans = _requiredOperators;
         }
 
-        for (uint256 i = 0; i < _qorumServers.length; i++) {
-            address m = _qorumServers[i];
-            require(m != address(0), "invalid machine");
-            signerType[m] = 1;
-            machines.push(m);
-        }
-
-        for (uint256 i = 0; i < _institutionsServers.length; i++) {
-            address inst = _institutionsServers[i];
-            require(inst != address(0), "invalid institution");
-            signerType[inst] = 2;
-            institutions.push(inst);
-        }
-
-        if (_operators.length > 0) {
-            for (uint256 i = 0; i < _operators.length; i++) {
-                address h = _operators[i];
-                require(h != address(0), "invalid human");
-                signerType[h] = 3;
-                humans.push(h);
-            }
-        }
+        _addSigners(_qorumServers, 1, machines);
+        _addSigners(_institutionsServers, 2, institutions);
+        _addSigners(_operators, 3, humans);
     }
 
     function proposeRecovery(
@@ -153,13 +127,13 @@ abstract contract LinealQorum {
         address[] memory _newHumans,
         uint256 _newRequiredHumans
     ) external onlySigner returns (bytes32 recoveryHash) {
-        require(_newMachines.length >= _newRequiredMachines, "machines < required");
-        require(_newInstitutions.length >= _newRequiredInstitutions, "inst < required");
-        require(_newHumans.length >= _newRequiredHumans, "humans < required");
+        require(_newRequiredMachines > 0 && _newMachines.length >= _newRequiredMachines, "LQ: invalid machines");
+        require(_newRequiredInstitutions > 0 && _newInstitutions.length >= _newRequiredInstitutions, "LQ: invalid inst");
+        require(_newRequiredHumans > 0 && _newHumans.length >= _newRequiredHumans, "LQ: invalid humans");
 
-        require(_newRequiredMachines > 0, "machines req = 0");
-        require(_newRequiredInstitutions > 0, "inst req = 0");
-        require(_newRequiredHumans > 0, "humans req = 0");
+        _validateAddresses(_newMachines);
+        _validateAddresses(_newInstitutions);
+        _validateAddresses(_newHumans);
 
         recoveryHash = keccak256(abi.encode(
             _newMachines,
@@ -173,16 +147,14 @@ abstract contract LinealQorum {
         ));
 
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
-        require(proposal.proposedAt == 0, "proposal exists");
+        require(proposal.proposedAt == 0, "LQ: proposal exists");
 
         proposal.newMachines = _newMachines;
         proposal.newInstitutions = _newInstitutions;
         proposal.newHumans = _newHumans;
-
         proposal.newRequiredMachines = _newRequiredMachines;
         proposal.newRequiredInstitutions = _newRequiredInstitutions;
         proposal.newRequiredHumans = _newRequiredHumans;
-
         proposal.proposedAt = block.timestamp;
         proposal.confirmations = 1;
         proposal.confirmedBy[msg.sender] = true;
@@ -193,9 +165,9 @@ abstract contract LinealQorum {
 
     function confirmRecovery(bytes32 recoveryHash) external onlySigner {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
-        require(proposal.proposedAt != 0, "MultiSig: proposal not found");
-        require(!proposal.executed, "MultiSig: already executed");
-        require(!proposal.confirmedBy[msg.sender], "MultiSig: already confirmed");
+        require(proposal.proposedAt != 0, "LQ: proposal not found");
+        require(!proposal.executed, "LQ: already executed");
+        require(!proposal.confirmedBy[msg.sender], "LQ: already confirmed");
 
         proposal.confirmedBy[msg.sender] = true;
         proposal.confirmations++;
@@ -205,88 +177,54 @@ abstract contract LinealQorum {
 
     function executeRecovery(bytes32 recoveryHash) external onlySigner {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
-        require(proposal.proposedAt != 0, "not found");
-        require(!proposal.executed, "already executed");
-        require(proposal.confirmations >= recoveryQuorum, "not enough confirmations");
-        require(block.timestamp >= proposal.proposedAt + RECOVERY_DELAY, "delay not passed");
+        require(proposal.proposedAt != 0, "LQ: not found");
+        require(!proposal.executed, "LQ: already executed");
+        require(proposal.confirmations >= recoveryQuorum, "LQ: insufficient confirmations");
+        require(block.timestamp >= proposal.proposedAt + RECOVERY_DELAY, "LQ: delay not passed");
 
         proposal.executed = true;
 
-        for (uint i = 0; i < machines.length; i++) {
-            signerType[machines[i]] = 0;
-        }
-        for (uint i = 0; i < institutions.length; i++) {
-            signerType[institutions[i]] = 0;
-        }
-        for (uint i = 0; i < humans.length; i++) {
-            signerType[humans[i]] = 0;
-        }
+        _clearSigners(machines);
+        _clearSigners(institutions);
+        _clearSigners(humans);
 
-        for (uint i = 0; i < proposal.newMachines.length; i++) {
-            signerType[proposal.newMachines[i]] = 1;
-        }
-        for (uint i = 0; i < proposal.newInstitutions.length; i++) {
-            signerType[proposal.newInstitutions[i]] = 2;
-        }
-        for (uint i = 0; i < proposal.newHumans.length; i++) {
-            signerType[proposal.newHumans[i]] = 3;
-        }
+        _addSigners(proposal.newMachines, 1, machines);
+        _addSigners(proposal.newInstitutions, 2, institutions);
+        _addSigners(proposal.newHumans, 3, humans);
 
-        machines     = proposal.newMachines;
-        institutions = proposal.newInstitutions;
-        humans       = proposal.newHumans;
-
-        requiredMachines     = proposal.newRequiredMachines;
+        requiredMachines = proposal.newRequiredMachines;
         requiredInstitutions = proposal.newRequiredInstitutions;
-        requiredHumans       = proposal.newRequiredHumans;
+        requiredHumans = proposal.newRequiredHumans;
 
         emit RecoveryExecuted(recoveryHash);
     }
 
-    function _isFullyConfirmed(bytes32 txHash) internal view returns (bool) {
-        return (
-            machineConfirmations[txHash] >= requiredMachines &&
-            institutionConfirmations[txHash] >= requiredInstitutions &&
-            humanConfirmations[txHash] >= requiredHumans
-        );
-    }
-
     function setGuardian(address _newGuardian) external virtual onlySigner {
-        require(_newGuardian != address(0), "MultiSig: invalid guardian");
+        require(_newGuardian != address(0), "LQ: invalid guardian");
         guardian = _newGuardian;
         emit GuardianUpdated(_newGuardian);
     }
 
     function setIdentityContract(address _identityContract) external {
+        require(_identityContract != address(0), "LQ: invalid identity address");
         bytes32 txHash = _computeActionHash("setIdentityContract", abi.encode(_identityContract));
         if (!confirmMachines(txHash, "setIdentityContract")) return;
         identityContract = _identityContract;
     }
 
-    function _isSigner(address account) public view returns (bool) {
-        return signerType[account] != 0;
-    }
-
     function setCommitment(bytes32 _hash) external onlySigner {
-        require(_hash != bytes32(0), "MultiSig: invalid hash");
+        require(_hash != bytes32(0), "LQ: invalid hash");
         quantumCommitments[msg.sender] = _hash;
         emit QuantumCommitmentUpdated(msg.sender, _hash);
-    }
-
-    function confirm(
-        bytes32 txHash,
-        string memory actionType
-    ) internal returns (bool) {
-        return _confirmFor(txHash, msg.sender, actionType);
     }
 
     function confirmMachines(
         bytes32 txHash,
         string memory actionType
     ) internal returns (bool) {
-        require(!isExecuted[txHash], "already executed");
-        require(signerType[msg.sender] == 1, "not machine");
-        require(!isConfirmed[txHash][msg.sender], "already confirmed");
+        require(!isExecuted[txHash], "LQ: already executed");
+        require(signerType[msg.sender] == 1, "LQ: not machine");
+        require(!isConfirmed[txHash][msg.sender], "LQ: already confirmed");
 
         isConfirmed[txHash][msg.sender] = true;
 
@@ -308,14 +246,51 @@ abstract contract LinealQorum {
         return false;
     }
 
-    function _confirmFor(
+    function confirm(
         bytes32 txHash,
-        address signer,
         string memory actionType
     ) internal returns (bool) {
-        require(!isExecuted[txHash], "ZK: action already executed");
-        require(_canParticipate(signer), "ZK: signer type cannot confirm");
-        return _confirmActionFor(txHash, signer, actionType);
+        require(!isExecuted[txHash], "LQ: already executed");
+        require(signerType[msg.sender] != 0, "LQ: invalid signer");
+        require(!isConfirmed[txHash][msg.sender], "LQ: already confirmed");
+
+        isConfirmed[txHash][msg.sender] = true;
+        uint8 sType = signerType[msg.sender];
+
+        if (sType == 1) {
+            machineConfirmations[txHash]++;
+        } else if (sType == 2) {
+            institutionConfirmations[txHash]++;
+        } else if (sType == 3) {
+            if (identityContract != address(0)) {
+                uint8 requiredPerm = (confirmationCount[txHash] == 0) ? 2 : 3;
+                require(
+                    ILinealIdentity(identityContract).hasPermission(msg.sender, requiredPerm),
+                    "LQ: insufficient identity level"
+                );
+            }
+            humanConfirmations[txHash]++;
+        }
+
+        if (confirmationCount[txHash] == 0) {
+            emit ActionProposed(txHash, msg.sender, actionType);
+        }
+
+        confirmationCount[txHash]++;
+        emit ActionConfirmed(txHash, msg.sender);
+
+        if (
+            machineConfirmations[txHash] >= requiredMachines &&
+            institutionConfirmations[txHash] >= requiredInstitutions &&
+            humanConfirmations[txHash] >= requiredHumans
+        ) {
+            isExecuted[txHash] = true;
+            actionNonce[actionType]++;
+            emit ActionExecuted(txHash);
+            return true;
+        }
+
+        return false;
     }
 
     function _computeActionHash(
@@ -331,51 +306,42 @@ abstract contract LinealQorum {
         ));
     }
 
-    function _confirmActionFor(
-        bytes32 txHash,
-        address signer,
-        string memory actionType
-    ) internal returns (bool) {
-        require(!isExecuted[txHash], "already executed");
-        require(!isConfirmed[txHash][signer], "already confirmed");
+    function _isSigner(address account) public view returns (bool) {
+        return signerType[account] != 0;
+    }
 
-        isConfirmed[txHash][signer] = true;
+    function _isMachine(address account) internal view returns (bool) {
+        return signerType[account] == 1;
+    }
 
-        uint8 sType = signerType[signer];
+    function _isInstitution(address account) internal view returns (bool) {
+        return signerType[account] == 2;
+    }
 
-        if (sType == 1) {
-            machineConfirmations[txHash]++;
-        } else if (sType == 2) {
-            institutionConfirmations[txHash]++;
-        } else if (sType == 3) {
-            if (identityContract != address(0)) {
-                uint8 requiredPerm = (confirmationCount[txHash] == 0) ? 2 : 3;
-                require(
-                    ILinealIdentity(identityContract).hasPermission(signer, requiredPerm),
-                    "LQ: insufficient identity level"
-                );
-            }
-            humanConfirmations[txHash]++;
+    function _isHuman(address account) internal view returns (bool) {
+        return signerType[account] == 3;
+    }
+
+    function _addSigners(address[] memory accounts, uint8 typeId, address[] storage storageArray) private {
+        for (uint256 i = 0; i < accounts.length; i++) {
+            address acc = accounts[i];
+            require(acc != address(0), "LQ: zero address");
+            require(signerType[acc] == 0, "LQ: duplicate signer");
+            signerType[acc] = typeId;
+            storageArray.push(acc);
         }
+    }
 
-        if (confirmationCount[txHash] == 0) {
-            emit ActionProposed(txHash, signer, actionType);
+    function _clearSigners(address[] storage storageArray) private {
+        for (uint256 i = 0; i < storageArray.length; i++) {
+            signerType[storageArray[i]] = 0;
         }
+        delete storageArray;
+    }
 
-        confirmationCount[txHash]++;
-        emit ActionConfirmed(txHash, signer);
-
-        if (
-            machineConfirmations[txHash] >= requiredMachines &&
-            institutionConfirmations[txHash] >= requiredInstitutions &&
-            humanConfirmations[txHash] >= requiredHumans
-        ) {
-            isExecuted[txHash] = true;
-            actionNonce[actionType]++;
-            emit ActionExecuted(txHash);
-            return true;
+    function _validateAddresses(address[] memory accounts) private pure {
+        for (uint256 i = 0; i < accounts.length; i++) {
+            require(accounts[i] != address(0), "LQ: zero address proposed");
         }
-
-        return false;
     }
 }

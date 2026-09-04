@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "../../core/LinealQorum.sol";
 import "../../interfaces/IQorumsToken.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "../../../.deps/npm/@openzeppelin/contracts@5.6.1/access/Ownable.sol";
 /**
  *
  * @title LinealQorumBank
@@ -13,9 +13,8 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
  * Implementa resistencia cuántica y validación de roles administrativos.
  * "Genesis 0: El valor protegido por el tiempo y el consenso."
  */
-contract LinealQorumBank is LinealQorum {
+contract LinealQorumBank is Ownable {
     using SafeERC20 for IERC20;
-
     // Institución dueña de este banco
     address public immutable institutionAddress;
 
@@ -47,6 +46,9 @@ contract LinealQorumBank is LinealQorum {
         uint256 amount
     );
 
+    event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
+    event SubAccountCreated(bytes32 indexed accountId, string accountName);
+    error InvalidSubAccount();
     error Bank_Unauthorized();
     error Bank_InvalidAccount();
     error Bank_InvalidToken();
@@ -54,25 +56,24 @@ contract LinealQorumBank is LinealQorum {
     error Bank_InsufficientBalance();
 
     constructor(
-        address[] memory _machines,
-        uint256 _requiredMachines,
-        address[] memory _institutions,
-        uint256 _requiredInstitutions,
-        address[] memory _humans,
-        uint256 _requiredHumans,
-        uint256 _recoveryQuorum,
         address _institutionAddress
-    )         LinealQorum(
-            _machines,
-            _requiredMachines,
-            _institutions,
-            _requiredInstitutions,
-            _humans,
-            _requiredHumans,
-            _recoveryQuorum
-        ){
+    ) {
         require(_institutionAddress != address(0), "ReserveBank: Invalid institution");
+        Ownable(_institutionAddress);
         institutionAddress = _institutionAddress;
+    }
+
+    function createSubAccount(string calldata accountName) external onlyOwner {
+        bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
+        if (confirmMachines(txHash, "createSubAccount")) {
+            bytes32 accountId = keccak256(
+                abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
+            );
+            require(!activeSubAccounts[accountId], "Account ID collision");
+            activeSubAccounts[accountId] = true;
+            subAccountIds.push(accountId);
+            emit SubAccountCreated(accountId, accountName);
+        }
     }
 
     function setTransactionManager(address _manager) external onlyGuardian {
@@ -108,7 +109,7 @@ contract LinealQorumBank is LinealQorum {
         address to,
         uint256 amount,
         bytes32 reason
-    ) external onlyMachines {
+    ) external onlyOwner {
         if (accountId == bytes32(0)) revert Bank_InvalidAccount();
         if (tokenAddress == address(0)) revert Bank_InvalidToken();
         require(to != address(0), "ReserveBank: invalid recipient");
@@ -136,7 +137,7 @@ contract LinealQorumBank is LinealQorum {
         bytes32 toAccount,
         address tokenAddress,
         uint256 amount
-    ) external {
+    ) external onlyOwner {
         if (msg.sender != institutionAddress) revert Bank_Unauthorized();
         if (fromAccount == bytes32(0) || toAccount == bytes32(0)) revert Bank_InvalidAccount();
         require(fromAccount != toAccount, "ReserveBank: same account");
@@ -154,9 +155,8 @@ contract LinealQorumBank is LinealQorum {
      * @notice Ejecuta la liberación de fondos basada en una transacción validada por el gestor.
      * Solo puede ser llamada por el transactionManager.
      */
-    function executeTransactionRelease(bytes32 txId) external {
+    function executeTransactionRelease(bytes32 txId) external onlyOwner {
         require(msg.sender == transactionManager, "ReserveBank: Unauthorized caller");
-
         (
             address to,
             uint256 amount,

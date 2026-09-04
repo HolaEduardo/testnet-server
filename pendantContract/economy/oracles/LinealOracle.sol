@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "contracts/core/LinealQorum.sol";
+import "../../../contracts/governance/LinealQorum.sol";
 /**
  * @title PriceOracleAdapter
  * @notice Arbitro de Precios Seguro. Almacena el Precio TWAP (Time-Weighted Average Price) 
