@@ -6,6 +6,8 @@ import "../economy/banks/LinealQorumBank.sol";
 import "contracts/economy/token/LinealToken.sol";
 import "contracts/identity/LinealCitizens.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
 /**
  * @notice Interfaz mínima para invocar mint en la identidad vinculada.
  *         Renombrada para no chocar con ILinealIdentity, ya declarada en LinealQorum.sol.
@@ -21,10 +23,10 @@ interface ILinealIdentityMinter {
 contract LinealInstitution is LinealQorum, Ownable {
 
     string public institutionName;
-    LinealCitizens public immutable linealIdentity;
-    LinealToken public immutable linealCoin;
-    LinealQorumBank public immutable institutionBank;
-    IERC20 public immutable stableCoin;
+    address public linealIdentity;
+    address public linealCoin;
+    address public institutionBank;
+    address public stableCoin;
     address public identityContract_;
     uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
@@ -65,42 +67,24 @@ contract LinealInstitution is LinealQorum, Ownable {
     _recoveryQuorum
     ) Ownable(msg.sender) {
         institutionName = _institutionName;
-        institutionBank.createSubAccount(_institutionName);
     }
 
     function setLinealContracts(address _linealIdentity, address _linealToken, address _institutionBank, address _stableCoinAddress)
     external onlyOwner {
         if (address(linealIdentity) != address(0)) revert IdentityAlreadyLinked();
         if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
-        linealIdentity = LinealCitizens(_linealIdentity);
-        linealCoin = LinealToken(_linealToken);
-        institutionBank = LinealQorumBank(_institutionBank);
+        linealIdentity = _linealIdentity;
+        linealCoin = _linealToken;
+        institutionBank = _institutionBank;
+        stableCoin = _stableCoinAddress;   // ← faltaba
         emit IdentityLinked(_linealIdentity);
         emit BankLinked(_institutionBank);
     }
 
-    function issueIdentity(string calldata username, string calldata imageURI) external {
+    function issueIdentity(string calldata username, string calldata imageURI) external onlyServers {
         if (address(linealIdentity) == address(0)) revert IdentityNotLinked();
-        uint256 allowance = usdc.allowance(msg.sender, address(this));
-        require(allowance >= IDENTITY_FEE, "ERC20: insufficient allowance");
-        try institutionBank.deposit(address(stableCoin), msg.sender, IDENTITY_FEE) {
-            emit PaymentProcessed(msg.sender, IDENTITY_FEE);
-        } catch {
-            revert PaymentFailed();
-        }
-
-        try linealIdentity.mintProfile(msg.sender, username, imageURI, institutionName) {
+    LinealCitizens(linealIdentity).mintProfile(msg.sender, username, imageURI, institutionName);
             emit ProfileIssued(msg.sender, username, imageURI);
-        } catch {
-            revert MintFailed();
-        }
-        try createSubAccount(username) {
-            emit SubAccountCreated(keccak256(abi.encodePacked(username, address(this), block.timestamp, subAccountIds.length)), username);
-        } catch {
-            revert("Subaccount creation failed");
-        }
-
-
     }
     /**
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
@@ -109,10 +93,7 @@ contract LinealInstitution is LinealQorum, Ownable {
     function createSubAccount(string calldata accountName) external onlyServers {
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
         if (confirmMachines(txHash, "createSubAccount")) {
-            bytes32 accountId = keccak256(
-                abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
-            );
-            institutionBank(address(institutionBank)).createSubAccount(accountName);
+            LinealQorumBank(address(institutionBank)).createSubAccount(accountName);
         }
     }
 
@@ -134,11 +115,11 @@ contract LinealInstitution is LinealQorum, Ownable {
             abi.encode(fromAccount, toAccount, tokenAddress, amount)
         );
         if (confirm(txHash, "moveFundsToSubAccount")) {
-            institutionBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
+            LinealQorumBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
             emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
         }
 
-        institutionBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
+        LinealQorumBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
         emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
     }
 

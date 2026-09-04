@@ -82,11 +82,6 @@ abstract contract LinealQorum {
         _;
     }
 
-    modifier onlyOperators() {
-        require(signerType[msg.sender] == 3, "LQ: not human");
-        _;
-    }
-
     modifier onlyGuardian() {
         require(msg.sender == guardian, "LQ: only guardian");
         _;
@@ -332,12 +327,14 @@ abstract contract LinealQorum {
         }
     }
 
-    function _clearSigners(uint8 typeId) private {
-        address[] storage arr = typeId == 1 ? machines : typeId == 2 ? institutions : humans;
-        for (uint256 i = 0; i < arr.length; i++) {
-            signerType[arr[i]] = 0;
+    function _clearSigners(address[] storage storageArray) private {
+        for (uint256 i = 0; i < storageArray.length; i++) {
+            signerType[storageArray[i]] = 0;
         }
-        delete arr;
+        uint256 len = storageArray.length;
+        for (uint256 i = 0; i < len; i++) {
+            storageArray.pop();
+        }
     }
 
     function _validateAddresses(address[] memory accounts) private pure {

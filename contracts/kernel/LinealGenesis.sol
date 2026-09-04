@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import {LinealQorum} from "../governance/LinealQorum.sol";
 import {LinealCitizens} from "../identity/LinealCitizens.sol";
 import {LinealToken} from "../economy/token/LinealToken.sol";
 import {LinealInstitution} from "../institution/LinealInstitution.sol";
+import {LinealQorumBank} from "../economy/banks/LinealQorumBank.sol";
 
-contract LinealGenesis is LinealQorum {
-
-    event Deployed(address addr);
+contract LinealGenesis {
 
     constructor(
         string memory _institutionName,
@@ -22,17 +20,7 @@ contract LinealGenesis is LinealQorum {
         uint256 _requiredHumans,
         uint256 _recoveryQuorum,
         address _stableCoinAddress
-    ) LinealQorum(
-    _machines,
-    _requiredMachines,
-    _institutions,
-    _requiredInstitutions,
-    _humans,
-    _requiredHumans,
-    _recoveryQuorum
     )  {
-
-        LinealCitizens identity = new LinealCitizens();
 
         LinealInstitution institution = new LinealInstitution(
         _institutionName,
@@ -42,36 +30,21 @@ contract LinealGenesis is LinealQorum {
             _requiredInstitutions,
             _humans,
             _requiredHumans,
-            _recoveryQuorum,
-            _stableCoinAddress
+            _recoveryQuorum
         );
 
+        LinealCitizens identity = new LinealCitizens(address(institution), "Lineal Citizen's", "LC");
+
         LinealQorumBank bank = new LinealQorumBank(
-            _machines,
-            _requiredMachines,
-            _institutions,
-            _requiredInstitutions,
-            _humans,
-            _requiredHumans,
-            _recoveryQuorum,
             address(institution)
         );
 
         LinealToken token = new LinealToken(
             _coinName,
-            _coinSymbol,
-            _machines,
-            _requiredMachines,
-            _institutions,
-            _requiredInstitutions,
-            _humans,
-            _requiredHumans,
-            _recoveryQuorum
+            _coinSymbol
         );
-
-        institution.setLinealContracts()(address(identity), address(token), address(bank), address(_stableCoinAddress);
-
-
+        
+        institution.setLinealContracts(address(identity), address(token), address(bank), address(_stableCoinAddress));
     }
 
 }

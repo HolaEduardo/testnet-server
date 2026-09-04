@@ -4,6 +4,7 @@ pragma solidity ^0.8.30;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../../governance/LinealQorum.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 
 /**
  * @title LinealCoin - NeoQuor
@@ -17,7 +18,7 @@ import "../../governance/LinealQorum.sol";
  * - Recuperación de fondos por fraude comprobado u orden judicial
  * - Trazabilidad y auditoría on-chain (MintRecord / BurnRecord)
  */
-contract LinealToken is ERC20, LinealQorum, Pausable {
+contract LinealToken is ERC20, Ownable, Pausable {
     address public reserveBank;
 
     // === COMPLIANCE & REGULATORY ===
@@ -71,17 +72,10 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
 
     constructor(
         string memory name,
-        string memory symbol,
-        address[] memory _machines,
-        uint256 _requiredMachines,
-        address[] memory _institutions,
-        uint256 _requiredInstitutions,
-        address[] memory _humans,
-        uint256 _requiredHumans,
-        uint256 _recoveryQuorum
+        string memory symbol
     )
     ERC20(name, symbol)
-    LinealQorum(_machines, _requiredMachines, _institutions, _requiredInstitutions, _humans, _requiredHumans, _recoveryQuorum)
+    Ownable(msg.sender)
     {}
 
     // === MODIFIERS ===
@@ -98,64 +92,52 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
 
     // === EMERGENCY CONTROLS ===
 
-    function pause() external onlySigner {
-        bytes32 txHash = _computeActionHash("pause", abi.encode(""));
-        if (confirm(txHash, "pause")) {
+    function pause() external onlyOwner {
+
             _pause();
-        }
     }
 
-    function unpause() external onlySigner {
-        bytes32 txHash = _computeActionHash("unpause", abi.encode(""));
-        if (confirm(txHash, "unpause")) {
+    function unpause() external onlyOwner {
+
             _unpause();
-        }
     }
 
     // === COMPLIANCE MANAGEMENT ===
 
-    function setWhitelist(address account, bool status) external onlyMachines {
-        bytes32 txHash = _computeActionHash("setWhitelist", abi.encode(account, status));
-        if (confirmMachines(txHash, "setWhitelist")) {
+    function setWhitelist(address account, bool status) external onlyOwner {
+
             isWhitelisted[account] = status;
             emit AddressWhitelisted(account, status);
-        }
     }
 
-    function setBlacklist(address account, bool status) external onlyMachines {
-        bytes32 txHash = _computeActionHash("setBlacklist", abi.encode(account, status));
-        if (confirmMachines(txHash, "setBlacklist")) {
+    function setBlacklist(address account, bool status) external onlyOwner {
+
             isBlacklisted[account] = status;
             emit AddressBlacklisted(account, status);
-        }
     }
 
     function setDailyLimits(
         uint256 _transferLimit,
         uint256 _mintLimit,
         uint256 _burnLimit
-    ) external onlySigner {
-        bytes32 txHash = _computeActionHash("setDailyLimits", abi.encode(_transferLimit, _mintLimit, _burnLimit));
-        if (confirm(txHash, "setDailyLimits")) {
+    ) external onlyOwner {
+
             dailyTransferLimit = _transferLimit;
             dailyMintLimit = _mintLimit;
             dailyBurnLimit = _burnLimit;
             emit DailyLimitsUpdated(_transferLimit, _mintLimit, _burnLimit);
-        }
     }
 
     // === RESERVE BANK MANAGEMENT ===
 
-    function setReserveBank(address _reserveBank) external onlyMachines {
+    function setReserveBank(address _reserveBank) external onlyOwner {
         require(reserveBank == address(0), "CLP: Reserve bank already set");
         require(_reserveBank != address(0), "CLP: Invalid reserve bank address");
 
-        bytes32 txHash = _computeActionHash("setReserveBank", abi.encode(_reserveBank));
-        if (confirmMachines(txHash, "setReserveBank")) {
+
             reserveBank = _reserveBank;
             isWhitelisted[_reserveBank] = true;
             emit ReserveBankSet(_reserveBank);
-        }
     }
 
     // === MINT & BURN (BACKED BY FIAT) ===
@@ -164,7 +146,7 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         address to,
         uint256 amount,
         bytes32 depositReference
-    ) external onlyMachines whenNotPaused onlyWhitelisted(to) notBlacklisted(to) {
+    ) external onlyOwner whenNotPaused onlyWhitelisted(to) notBlacklisted(to) {
         require(reserveBank != address(0), "CLP: Bank not linked");
         require(to != address(0), "CLP: Invalid recipient");
         require(amount > 0, "CLP: Amount must be > 0");
@@ -177,8 +159,6 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         }
         require(volume.minted + amount <= dailyMintLimit, "CLP: Daily mint limit exceeded");
 
-        bytes32 txHash = _computeActionHash("mint", abi.encode(to, amount, depositReference));
-        if (confirmMachines(txHash, "mint")) {
             volume.minted += amount;
 
             mintHistory.push(MintRecord({
@@ -191,14 +171,13 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
 
             _mint(to, amount);
             emit Minted(to, amount, depositReference, msg.sender, block.timestamp);
-        }
     }
 
     function burn(
         address from,
         uint256 amount,
         bytes32 withdrawalReference
-    ) external onlySigner whenNotPaused notBlacklisted(from) {
+    ) external onlyOwner whenNotPaused notBlacklisted(from) {
         require(reserveBank != address(0), "CLP: Reserve bank not set");
         require(from != address(0), "CLP: Invalid address");
         require(amount > 0, "CLP: Amount must be > 0");
@@ -212,21 +191,18 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         }
         require(volume.burned + amount <= dailyBurnLimit, "CLP: Daily burn limit exceeded");
 
-        bytes32 txHash = _computeActionHash("burn", abi.encode(from, amount, withdrawalReference));
-        if (confirm(txHash, "burn")) {
-            volume.burned += amount;
+        volume.burned += amount;
 
-            burnHistory.push(BurnRecord({
-                from: from,
-                amount: amount,
-                withdrawalReference: withdrawalReference,
-                timestamp: block.timestamp,
-                authorizedBy: msg.sender
-            }));
+        burnHistory.push(BurnRecord({
+            from: from,
+            amount: amount,
+            withdrawalReference: withdrawalReference,
+            timestamp: block.timestamp,
+            authorizedBy: msg.sender
+        }));
 
-            _burn(from, amount);
-            emit Burned(from, amount, withdrawalReference, msg.sender, block.timestamp);
-        }
+        _burn(from, amount);
+        emit Burned(from, amount, withdrawalReference, msg.sender, block.timestamp);
     }
 
     // === FRAUD RECOVERY ===
@@ -236,16 +212,12 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         address to,
         uint256 amount,
         string memory reason
-    ) external onlySigner whenNotPaused {
+    ) external onlyOwner whenNotPaused {
         require(from != address(0) && to != address(0), "CLP: Invalid addresses");
         require(amount > 0 && balanceOf(from) >= amount, "CLP: Invalid amount");
         require(isWhitelisted[to], "CLP: Recipient must be whitelisted");
-
-        bytes32 txHash = _computeActionHash("recoverFunds", abi.encode(from, to, amount, reason));
-        if (confirm(txHash, "recoverFunds")) {
-            _transfer(from, to, amount);
-            emit FundsRecovered(from, to, amount, reason);
-        }
+        _transfer(from, to, amount);
+        emit FundsRecovered(from, to, amount, reason);
     }
 
     // === OVERRIDES FOR COMPLIANCE ===
