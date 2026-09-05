@@ -81,9 +81,11 @@ contract LinealInstitution is LinealQorum, Ownable {
         emit BankLinked(_institutionBank);
     }
 
-    function issueIdentity(string calldata username, string calldata imageURI) external onlyServers {
+    function issueIdentity(address wallet, string calldata username, string calldata imageURI) external onlyServers {
         if (address(linealIdentity) == address(0)) revert IdentityNotLinked();
-    LinealCitizens(linealIdentity).mintProfile(msg.sender, username, imageURI, institutionName);
+        bytes32 txHash = _computeActionHash("issueIdentity", abi.encode(wallet, username, imageURI));
+        if (!confirm(txHash, "issueIdentity")) return; 
+        LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI, institutionName);
             emit ProfileIssued(msg.sender, username, imageURI);
     }
     /**

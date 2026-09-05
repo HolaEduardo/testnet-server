@@ -8,6 +8,11 @@ import {LinealQorumBank} from "../economy/banks/LinealQorumBank.sol";
 
 contract LinealGenesis {
 
+    address public institutionAddress;
+    address public bankAddress;
+    address public identityAdress;
+    address public tokenAddress;
+
     constructor(
         string memory _institutionName,
         string memory _coinName,
@@ -23,7 +28,7 @@ contract LinealGenesis {
     )  {
 
         LinealInstitution institution = new LinealInstitution(
-        _institutionName,
+            _institutionName,
             _machines,
             _requiredMachines,
             _institutions,
@@ -33,7 +38,17 @@ contract LinealGenesis {
             _recoveryQuorum
         );
 
-        LinealCitizens identity = new LinealCitizens(address(institution), "Lineal Citizen's", "LC");
+        LinealCitizens identity = new LinealCitizens(address(institution), 
+            "Lineal Citizen's", 
+            "LC",
+            _machines,
+            _requiredMachines,
+            _institutions,
+            _requiredInstitutions,
+            _humans,
+            _requiredHumans,
+            _recoveryQuorum
+        );
 
         LinealQorumBank bank = new LinealQorumBank(
             address(institution)
@@ -43,8 +58,52 @@ contract LinealGenesis {
             _coinName,
             _coinSymbol
         );
-        
-        institution.setLinealContracts(address(identity), address(token), address(bank), address(_stableCoinAddress));
+
+        institution.setLinealContracts(address(identity), address(token), address(bank), _stableCoinAddress);
+
+        institutionAddress = address(institution);
+        bankAddress = address(bank);
+        identityAdress = address(identity);
+        tokenAddress = address(token);
     }
 
+    /**
+     * @notice Devuelve la dirección de la Institución creada en el Genesis.
+     */
+    function getInstitutionAddress() external view returns (address) {
+        return institutionAddress;
+    }
+
+    /**
+     * @notice Devuelve la dirección del Banco vinculado a la Institución.
+     */
+    function getBankAddress() external view returns (address) {
+        return bankAddress;
+    }
+
+    /**
+     * @notice Devuelve la dirección del contrato de Identidad (LinealCitizens).
+     */
+    function getIdentityAddress() external view returns (address) {
+        return identityAdress;
+    }
+
+    /**
+     * @notice Devuelve la dirección del Token (LinealToken) creado en el Genesis.
+     */
+    function getTokenAddress() external view returns (address) {
+        return tokenAddress;
+    }
+
+    /**
+     * @notice Devuelve las cuatro direcciones del despliegue en un solo llamado.
+     */
+    function getAllAddresses() external view returns (
+        address _institution,
+        address _bank,
+        address _identity,
+        address _token
+    ) {
+        return (institutionAddress, bankAddress, tokenAddress, identityAdress);
+    }
 }

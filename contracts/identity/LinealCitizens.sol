@@ -2,10 +2,10 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Base64.sol";
+import "../governance/LinealQorum.sol";
 
-contract LinealCitizens is ERC721, Ownable {
+contract LinealCitizens is ERC721, LinealQorum {
 
     /// @notice La Institución dueña de este contrato de identidades. Fija de por vida.
     address public immutable institution;
@@ -42,33 +42,32 @@ contract LinealCitizens is ERC721, Ownable {
     error NonTransferable();
     error TokenDoesNotExist();
     error OwnershipLocked();
-
-    constructor(address _institution, string  memory _identityCardName, string memory _identityCardSymbol)
+    constructor(
+        address _institution,
+        string  memory _identityCardName,
+        string memory _identityCardSymbol,
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum
+    ) LinealQorum(
+    _machines,
+    _requiredMachines,
+    _institutions,
+    _requiredInstitutions,
+    _humans,
+    _requiredHumans,
+    _recoveryQuorum
+    ) 
         ERC721(_identityCardName, _identityCardSymbol)
-        Ownable(_institution)
     {
         require(_institution != address(0), "Institution: invalid address");
         institution = _institution;
     }
 
-    /// @notice Bloqueado: este contrato pertenece de forma permanente a su institución.
-    function transferOwnership(address) public pure override {
-        revert OwnershipLocked();
-    }
-
-    /// @notice Bloqueado: este contrato pertenece de forma permanente a su institución.
-    function renounceOwnership() public pure override {
-        revert OwnershipLocked();
-    }
-
-    function _update(address to, uint256 tokenId, address auth)
-        internal override
-        returns (address)
-    {
-        address from = _ownerOf(tokenId);
-        if (from != address(0) && to != address(0)) revert NonTransferable();
-        return super._update(to, tokenId, auth);
-    }
 
     /**
      * @notice Mintea un perfil, asignando su SVG (hosteado en tu servidor) en el momento.
@@ -82,7 +81,7 @@ contract LinealCitizens is ERC721, Ownable {
         string calldata _name,
         string calldata _imageURI,
         string calldata _institutionName
-    ) external onlyOwner {
+    ) external onlyServers {
         if (wallet == address(0)) revert InvalidWallet();
         if (walletToToken[wallet] != 0) revert ProfileAlreadyExists();
 
@@ -92,7 +91,8 @@ contract LinealCitizens is ERC721, Ownable {
         if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
         if (bytes(_institutionName).length == 0) revert EmptyInstitutionName();
-
+        bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI, _institutionName));
+        if (!confirm(txHash, "mintProfile")) return; 
         tokenCounter++;
         uint256 tokenId = tokenCounter;
 
@@ -110,7 +110,9 @@ contract LinealCitizens is ERC721, Ownable {
     }
 
     /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
-    function setImageURI(address wallet, string calldata _newImageURI) external onlyOwner {
+    function setImageURI(address wallet, string calldata _newImageURI) external onlyServers {
+        bytes32 txHash = _computeActionHash("setImageURI", abi.encode(wallet, _newImageURI));
+        if (!confirm(txHash, "setImageURI")) return; 
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         if (bytes(_newImageURI).length == 0) revert EmptyImageURI();
 
