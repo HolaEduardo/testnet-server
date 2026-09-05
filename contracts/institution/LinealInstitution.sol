@@ -6,7 +6,6 @@ import "../economy/banks/LinealQorumBank.sol";
 import "contracts/economy/token/LinealToken.sol";
 import "contracts/identity/LinealCitizens.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
 
 /**
  * @notice Interfaz mínima para invocar mint en la identidad vinculada.
@@ -20,7 +19,7 @@ interface ILinealIdentityMinter {
  * @title LinealInstitution - NeoQuor
  * @notice Contrato estándar que representa a una Institución/Corporación en el ecosistema.
  */
-contract LinealInstitution is LinealQorum, Ownable {
+contract LinealInstitution is LinealQorum {
 
     string public institutionName;
     address public linealIdentity;
@@ -65,12 +64,12 @@ contract LinealInstitution is LinealQorum, Ownable {
     _humans,
     _requiredHumans,
     _recoveryQuorum
-    ) Ownable(msg.sender) {
+    ) {
         institutionName = _institutionName;
     }
 
     function setLinealContracts(address _linealIdentity, address _linealToken, address _institutionBank, address _stableCoinAddress)
-    external onlyOwner {
+    external onlyServers {
         if (address(linealIdentity) != address(0)) revert IdentityAlreadyLinked();
         if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
         linealIdentity = _linealIdentity;
@@ -85,7 +84,7 @@ contract LinealInstitution is LinealQorum, Ownable {
         if (address(linealIdentity) == address(0)) revert IdentityNotLinked();
         bytes32 txHash = _computeActionHash("issueIdentity", abi.encode(wallet, username, imageURI));
         if (!confirm(txHash, "issueIdentity")) return; 
-        LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI, institutionName);
+        LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI);
             emit ProfileIssued(msg.sender, username, imageURI);
     }
     /**
@@ -94,7 +93,7 @@ contract LinealInstitution is LinealQorum, Ownable {
      */
     function createSubAccount(string calldata accountName) external onlyServers {
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
-        if (confirmMachines(txHash, "createSubAccount")) {
+        if (confirm(txHash, "createSubAccount")) {
             LinealQorumBank(address(institutionBank)).createSubAccount(accountName);
         }
     }

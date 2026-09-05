@@ -38,7 +38,7 @@ contract LinealGenesis {
             _recoveryQuorum
         );
 
-        LinealCitizens identity = new LinealCitizens(address(institution), 
+        LinealCitizens identity = new LinealCitizens(
             "Lineal Citizen's", 
             "LC",
             _machines,

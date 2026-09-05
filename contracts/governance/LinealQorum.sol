@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-interface ILinealIdentity {
-    function hasPermission(address wallet, uint8 permission) external view returns (bool);
-    function getTokenByWallet(address wallet) external view returns (uint256);
-    function overallScore(uint256 tokenId) external view returns (uint256);
-    function balanceOf(address owner) external view returns (uint256);
-}
-
 abstract contract LinealQorum {
     // 1 = Machine, 2 = Institution, 3 = Human
     mapping(address => uint8) public signerType;
@@ -31,7 +24,6 @@ abstract contract LinealQorum {
     mapping(bytes32 => uint256) public institutionConfirmations;
     mapping(bytes32 => uint256) public humanConfirmations;
 
-    mapping(address => bytes32) public quantumCommitments;
     mapping(string => uint256) public actionNonce;
 
     uint256 public recoveryQuorum;
@@ -63,16 +55,6 @@ abstract contract LinealQorum {
 
     modifier onlyQorum() {
         require(signerType[msg.sender] != 0, "LQ: not signer");
-        _;
-    }
-
-    modifier onlyMachines() {
-        require(signerType[msg.sender] == 1, "LQ: not machine");
-        _;
-    }
-
-    modifier onlyInstitutions() {
-        require(signerType[msg.sender] == 2, "LQ: not institution");
         _;
     }
 
@@ -200,47 +182,6 @@ abstract contract LinealQorum {
         emit GuardianUpdated(_newGuardian);
     }
 
-    function setIdentityContract(address _identityContract) external {
-        require(_identityContract != address(0), "LQ: invalid identity address");
-        bytes32 txHash = _computeActionHash("setIdentityContract", abi.encode(_identityContract));
-        if (!confirmMachines(txHash, "setIdentityContract")) return;
-        identityContract = _identityContract;
-    }
-
-    function setCommitment(bytes32 _hash) external onlyQorum {
-        require(_hash != bytes32(0), "LQ: invalid hash");
-        quantumCommitments[msg.sender] = _hash;
-        emit QuantumCommitmentUpdated(msg.sender, _hash);
-    }
-
-    function confirmMachines(
-        bytes32 txHash,
-        string memory actionType
-    ) internal returns (bool) {
-        require(!isExecuted[txHash], "LQ: already executed");
-        require(signerType[msg.sender] == 1, "LQ: not machine");
-        require(!isConfirmed[txHash][msg.sender], "LQ: already confirmed");
-
-        isConfirmed[txHash][msg.sender] = true;
-
-        if (confirmationCount[txHash] == 0) {
-            emit ActionProposed(txHash, msg.sender, actionType);
-        }
-
-        machineConfirmations[txHash]++;
-        confirmationCount[txHash]++;
-        emit ActionConfirmed(txHash, msg.sender);
-
-        if (machineConfirmations[txHash] >= requiredMachines) {
-            isExecuted[txHash] = true;
-            actionNonce[actionType]++;
-            emit ActionExecuted(txHash);
-            return true;
-        }
-
-        return false;
-    }
-
     function confirm(
         bytes32 txHash,
         string memory actionType
@@ -257,13 +198,6 @@ abstract contract LinealQorum {
         } else if (sType == 2) {
             institutionConfirmations[txHash]++;
         } else if (sType == 3) {
-            if (identityContract != address(0)) {
-                uint8 requiredPerm = (confirmationCount[txHash] == 0) ? 2 : 3;
-                require(
-                    ILinealIdentity(identityContract).hasPermission(msg.sender, requiredPerm),
-                    "LQ: insufficient identity level"
-                );
-            }
             humanConfirmations[txHash]++;
         }
 

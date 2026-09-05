@@ -7,8 +7,6 @@ import "../governance/LinealQorum.sol";
 
 contract LinealCitizens is ERC721, LinealQorum {
 
-    /// @notice La Institución dueña de este contrato de identidades. Fija de por vida.
-    address public immutable institution;
     uint256 public tokenCounter;
 
     mapping(address => uint256) public walletToToken;
@@ -17,7 +15,6 @@ contract LinealCitizens is ERC721, LinealQorum {
     struct Profile {
         string username;
         string imageURI;
-        string institutionName; // Nombre de la Institución que emitió este perfil
     }
 
     mapping(address => Profile) public profiles;
@@ -26,8 +23,7 @@ contract LinealCitizens is ERC721, LinealQorum {
         uint256 indexed tokenId,
         address indexed wallet,
         string username,
-        string imageURI,
-        string institutionName
+        string imageURI
     );
     event ImageURIUpdated(address indexed wallet, string newImageURI);
 
@@ -38,12 +34,10 @@ contract LinealCitizens is ERC721, LinealQorum {
     error UsernameTaken();
     error ProfileDoesNotExist();
     error EmptyImageURI();
-    error EmptyInstitutionName();
     error NonTransferable();
     error TokenDoesNotExist();
     error OwnershipLocked();
     constructor(
-        address _institution,
         string  memory _identityCardName,
         string memory _identityCardSymbol,
         address[] memory _machines,
@@ -64,8 +58,6 @@ contract LinealCitizens is ERC721, LinealQorum {
     ) 
         ERC721(_identityCardName, _identityCardSymbol)
     {
-        require(_institution != address(0), "Institution: invalid address");
-        institution = _institution;
     }
 
 
@@ -74,13 +66,11 @@ contract LinealCitizens is ERC721, LinealQorum {
      * @param wallet          Wallet a la que se le emite el perfil.
      * @param _name       Username del perfil.
      * @param _imageURI       URL completa al SVG en tu servidor (ej. "https://tuservidor.com/svg/abc123.svg").
-     * @param _institutionName Nombre de la Institución que emite este perfil (queda grabado en el NFT).
      */
     function mintProfile(
         address wallet,
         string calldata _name,
-        string calldata _imageURI,
-        string calldata _institutionName
+        string calldata _imageURI
     ) external onlyServers {
         if (wallet == address(0)) revert InvalidWallet();
         if (walletToToken[wallet] != 0) revert ProfileAlreadyExists();
@@ -90,8 +80,7 @@ contract LinealCitizens is ERC721, LinealQorum {
         if (len > 32) revert UsernameTooLong();
         if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
-        if (bytes(_institutionName).length == 0) revert EmptyInstitutionName();
-        bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI, _institutionName));
+        bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI));
         if (!confirm(txHash, "mintProfile")) return; 
         tokenCounter++;
         uint256 tokenId = tokenCounter;
@@ -104,9 +93,8 @@ contract LinealCitizens is ERC721, LinealQorum {
         Profile storage p = profiles[wallet];
         p.username = _name;
         p.imageURI = _imageURI;
-        p.institutionName = _institutionName;
 
-        emit ProfileMinted(tokenId, wallet, _name, _imageURI, _institutionName);
+        emit ProfileMinted(tokenId, wallet, _name, _imageURI);
     }
 
     /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
@@ -122,12 +110,11 @@ contract LinealCitizens is ERC721, LinealQorum {
 
     function getProfile(address wallet) external view returns (
         string memory _name,
-        string memory _imageURI,
-        string memory _institutionName
+        string memory _imageURI
     ) {
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         Profile storage p = profiles[wallet];
-        return (p.username, p.imageURI, p.institutionName);
+        return (p.username, p.imageURI);
     }
 
     // ── METADATA ─────────────────────────────────────────────────────────────
@@ -144,7 +131,7 @@ contract LinealCitizens is ERC721, LinealQorum {
                     '{"name":"', p.username, '",',
                     '"description":"Lineal Identity - perfil soulbound no transferible.",',
                     '"image":"', p.imageURI, '",',
-                    '"attributes":[{"trait_type":"Institution","value":"', p.institutionName, '"}]',
+                    '"attributes":[{"trait_type":"Institution"}]',
                     '}'
                 )
             )
