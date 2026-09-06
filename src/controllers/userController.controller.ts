@@ -22,9 +22,6 @@ export class UserController {
     if (!authHeader) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    console.log(username);
-    console.log(address);
-    console.log(identityContractAddress);
     const wallet = await this.walletService.userConnectWithToken(authHeader);
     return await this.identityService.mintProfile(wallet, identityContractAddress.toString(), username, address.toString());
   }

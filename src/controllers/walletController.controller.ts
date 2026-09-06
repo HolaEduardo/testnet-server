@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, Post, Headers, Query } from '@nestjs/common';
-import { WalletService } from "../services/walletServices/wallet.service";
+import { Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import { WalletService } from '../services/walletServices/wallet.service';
 import { MessageSignerService } from '../services/signingServices/messageSigner.service';
-import OperationSenderService from '../services/signingServices/operationSender.service';
+import { OperationService } from '../services/signingServices/operation.service';
 import axios from 'axios';
 
 const ERC20_TRANSFER_ABI = [
@@ -22,7 +22,7 @@ export class WalletController {
   constructor(
     private readonly walletService: WalletService,
     private readonly messageSignerService: MessageSignerService,
-    private readonly operationSenderService: OperationSenderService,
+    private readonly operationSenderService: OperationService,
   ) { }
 
 
@@ -63,7 +63,7 @@ export class WalletController {
     const decimalPart = (parts[1] || '').padEnd(body.decimals, '0').slice(0, body.decimals);
     const amountInSmallestUnit = BigInt(wholePart + decimalPart);
 
-    const result = await this.operationSenderService.executeFromService(
+    const receipt = await this.operationSenderService.sendOperations(
       wallet,
       [
         {
@@ -72,10 +72,9 @@ export class WalletController {
           functionName: 'transfer',
           args: [body.to, amountInSmallestUnit],
         },
-      ],
-      `ERC20 Transfer ${body.amount} to ${body.to}`,
+      ]
     );
 
-    return result;
+    return JSON.stringify(receipt);
   }
 }

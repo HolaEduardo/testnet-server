@@ -1,0 +1,150 @@
+import { BundlerClient } from '../../types/wallet.types';
+import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { Injectable, Logger } from '@nestjs/common';
+import {WalletService} from '../walletServices/wallet.service';
+import { type Abi, encodeFunctionData, type Hex } from 'viem';
+import ArtifactsService from '../artifactServices/artifacts.service';
+
+interface CallParams {
+  to: Hex;
+  abi: Abi;
+  functionName: string;
+  args?: unknown[];
+  value?: string | number | bigint;
+}
+
+interface UserOpReceipt {
+  receipt: {
+    transactionHash: Hex;
+  };
+}
+
+@Injectable()
+export class OperationService {
+  private readonly logger = new Logger(OperationService.name);
+  private readonly walletService: WalletService = new WalletService();
+
+  constructor(
+    private readonly artifactsService: ArtifactsService
+  ) {}
+
+  async sendOperations(
+    wallet: ConnectedWallet,
+    allCalls: any[] = [],
+  ) {
+
+    const userOpHash = await wallet.bundlerClient.sendUserOperation({
+      account: wallet.smartAccount,
+      calls: allCalls,
+    });
+
+
+    // Esperar confirmación con polling
+    const TIMEOUT_MS = 180000;
+    const POLL_INTERVAL_MS = 2000;
+    const startTime = Date.now();
+    let receipt: UserOpReceipt | null = null;
+    let attempts = 0;
+
+    while (Date.now() - startTime < TIMEOUT_MS) {
+      attempts++;
+      try {
+        receipt = await wallet.bundlerClient.getUserOperationReceipt({
+          hash: userOpHash,
+        });
+        if (receipt) {
+          this.logger.log(
+            `Confirmed in tx: ${receipt.receipt.transactionHash}`,
+          );
+          break;
+        }
+      } catch (e: unknown) {
+        const errorMessage =
+          e instanceof Error ? e.message : 'UserOp not yet confirmed';
+        this.logger.debug(`Polling attempt ${attempts}: ${errorMessage}`);
+      }
+
+      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+    }
+
+    if (!receipt) {
+      throw new Error(
+        `Timeout waiting for UserOp ${userOpHash} after ${TIMEOUT_MS / 1000}s`,
+      );
+    }
+    return receipt;
+
+  }
+
+
+
+  async sendServerOperations(allCalls: any[] = [], wallet: ConnectedWallet | any) {
+    const userOpHash = await wallet.bundlerClient.sendUserOperation({
+      account: wallet.smartAccount,
+      calls: allCalls,
+    });
+
+    return await wallet.bundlerClient.waitForUserOperationReceipt({
+      hash: userOpHash,
+    });
+  }
+
+  async readState(authHeader: string, contractName: string, contractAddress: any, operationName?: string) {
+    const wallet = await this.walletService.userConnectWithToken(authHeader);
+    const artifact = await this.artifactsService.getArtifactByName(contractName);
+    const subAccounts = await wallet.publicClient.readContract({
+      address: contractAddress as `0x${string}`,
+      abi: artifact.abi,
+      functionName: operationName,
+    });
+
+  }
+
+  /**
+   * Ejecuta UserOperation directamente desde un servicio
+   * Sin necesidad de pasar por el controller
+   */
+  async execute(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+    try {
+      const artifact = await this.artifactsService.getArtifactByName(contractName);
+
+      const calls = [{
+        to: contractAddress as `0x${string}`,
+        abi: artifact.abi,
+        functionName: operationName,
+        args: args,
+        value: 0n,
+      }];
+
+      const wallet = await this.walletService.userConnectWithToken(authHeader);
+      this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
+      const encodedCalls = calls.map((c) => ({
+        to: c.to,
+        data: encodeFunctionData({
+          abi: c.abi,
+          functionName: c.functionName,
+          args: c.args,
+        }),
+        value: c.value ? BigInt(c.value) : 0n,
+      }));
+
+      // Enviar UserOperation
+      this.logger.log(
+        `📦 Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+      );
+
+      const receipt = await this.sendOperations(wallet, encodedCalls);
+      return {
+        transactionHash: receipt.receipt.transactionHash,
+      };
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(errorMessage);
+      if (errorStack) this.logger.error(errorStack);
+      throw error;
+    }
+  }
+}
+

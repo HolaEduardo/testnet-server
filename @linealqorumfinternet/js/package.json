@@ -1,0 +1,10 @@
+{
+    "name": "@linealqorumfinternet/js",
+    "version": "1.0.1",
+    "description": "Linear Quorum SDK",
+    "main": "index.js",
+    "author": "linealqorumfinternet",
+    "license": "MIT",
+    "type": "module",
+    "dependencies": {}
+}

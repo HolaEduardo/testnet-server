@@ -17,6 +17,7 @@ import { createBundlerClient, createPaymasterClient } from 'viem/account-abstrac
 import { baseSepolia } from 'viem/chains';
 import { Web3Auth } from '@web3auth/node-sdk';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { OperationService } from '../signingServices/operation.service';
 
 interface Web3AuthProvider {
     request: (params: { method: string }) => Promise<string>;
@@ -31,11 +32,13 @@ export class WalletService {
     private isInitialized = false;
     private readonly logger = new Logger(WalletService.name);
     private web3auth: Web3Auth;
+    private operationService: OperationService;
     private readonly VERIFIER_NAME = 'qorum';
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
     constructor() {
+        this.operationService = new OperationService();
     }
 
     async initializeWeb3Auth(): Promise<void> {
@@ -163,6 +166,18 @@ export class WalletService {
             smartAccountAddress: finalSmartAccount.address,
             ethBalance: ethBalance,
         };
+
+        if (!finalSmartAccount.isDeployed) {
+            const allCalls = [
+                {
+                    to: finalSmartAccount.address,
+                    data: '0x' as `0x${string}`,
+                    value: 0n,
+                },
+            ];
+            await this.operationService.sendOperations(connectedWallet, allCalls);
+            this.logger.log('SmartAccount deployed');
+        }
         if (isMe) {
             return {
                 eoaAddress: localEoaAccount.address,

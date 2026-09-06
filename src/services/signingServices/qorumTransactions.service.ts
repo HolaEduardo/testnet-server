@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
 import ArtifactsService from '../artifactServices/artifacts.service';
-import OperationSenderService from './operationSender.service';
+import OperationSenderService from './operation.service';
 import { coreContracts } from '../../config/config';
 import { encodeFunctionData, decodeFunctionResult } from 'viem';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
