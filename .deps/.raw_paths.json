@@ -34,5 +34,6 @@
   "contracts@0.4.0/economy/paymasters/Interfaces/IQorumsToken.sol": ".deps/npm/contracts@0.4.0/economy/paymasters/Interfaces/IQorumsToken.sol",
   "contracts@0.4.0/economy/Interfaces/IIncomomeToken.sol": ".deps/npm/contracts@0.4.0/economy/Interfaces/IIncomomeToken.sol",
   "contracts@0.4.0/economy/Interfaces/IIncommeToken.sol": ".deps/npm/contracts@0.4.0/economy/Interfaces/IIncommeToken.sol",
-  "contracts@0.4.0/governance/LinealQorum.sol": ".deps/npm/contracts@0.4.0/governance/LinealQorum.sol"
+  "contracts@0.4.0/governance/LinealQorum.sol": ".deps/npm/contracts@0.4.0/governance/LinealQorum.sol",
+  "contracts@0.4.0/core/LinealQorum.sol": ".deps/npm/contracts@0.4.0/core/LinealQorum.sol"
 }
