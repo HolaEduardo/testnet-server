@@ -1,48 +1,34 @@
-const axios = require('axios');
+const { buildPoseidon } = require("circomlibjs");
+const fs = require("fs");
 
-/**
- * Lógica para un nodo de n8n (Tipo Code) que actúa como buscador DuckDuckGo.
- * Diseñado para ser el primer paso del hilo lógico del Estratega.
- */
-async function searchDuckDuckGo(query) {
-    try {
-        // DuckDuckGo Instant Answer API
-        // Nota: Para búsquedas de noticias completas, se recomienda usar un scraper o un API de terceros.
-        // Aquí usamos la API oficial para respuestas rápidas.
-        const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+async function main() {
+    const poseidon = await buildPoseidon();
+    const F = poseidon.F;
 
-        const response = await axios.get(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-            }
-        });
+    // Tu secreto (privado) — cámbialo por uno real/aleatorio
+    const secret = 123456789n;
 
-        const data = response.data;
-        console.log(data);
+    // Poseidon(secret) → esto es lo que registrarías on-chain con setQuantumCommitment()
+    const commitmentField = poseidon([secret]);
+    const commitment = F.toObject(commitmentField);
 
-        // Estructuramos el resultado para que el Planificador de Misiones lo entienda
-        return {
-            query: query,
-            abstract: data.AbstractText || "No se encontró un resumen directo.",
-            source: data.AbstractSource || "DuckDuckGo",
-            related_topics: data.RelatedTopics ? data.RelatedTopics.slice(0, 3).map(topic => topic.Text) : [],
-            external_url: data.AbstractURL || ""
-        };
-    } catch (error) {
-        console.error('Error en búsqueda DuckDuckGo:', error.message);
-        return {
-            query: query,
-            error: "No se pudo completar la búsqueda externa.",
-            details: error.message
-        };
-    }
+    // Valores públicos de ejemplo — reemplaza por los reales de tu transacción
+    const txHash = 111111111n;          // debería ser tu bytes32 txHash como entero
+    const contractAddress = 222222222n; // uint160 de address(this)
+    const chainId = 1n;                 // block.chainid real
+    const signerAddress = 333333333n;   // uint160 de msg.sender
+
+    const input = {
+        secret: secret.toString(),
+        commitment: commitment.toString(),
+        txHash: txHash.toString(),
+        contractAddress: contractAddress.toString(),
+        chainId: chainId.toString(),
+        signerAddress: signerAddress.toString()
+    };
+
+    fs.writeFileSync("input.json", JSON.stringify(input, null, 2));
+    console.log("input.json generado:", input);
 }
 
-// Ejemplo de uso para n8n (Nodo Code)
-// El 'input' vendría de la instrucción generada por el Planner
-
-const query = "Linear Protocol latest news";
-
-return searchDuckDuckGo(query).then(result => {
-    return [{ json: result }];
-});
+main();
