@@ -55,8 +55,8 @@ contract LinealCitizens is ERC721, LinealQorum {
     _humans,
     _requiredHumans,
     _recoveryQuorum
-    ) 
-        ERC721(_identityCardName, _identityCardSymbol)
+    )
+    ERC721(_identityCardName, _identityCardSymbol)
     {
     }
 
@@ -81,7 +81,7 @@ contract LinealCitizens is ERC721, LinealQorum {
         if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
         bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI));
-        if (!confirm(txHash, "mintProfile")) return; 
+        if (!confirmServers(txHash, "mintProfile")) return;
         tokenCounter++;
         uint256 tokenId = tokenCounter;
 
@@ -100,7 +100,7 @@ contract LinealCitizens is ERC721, LinealQorum {
     /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
     function setImageURI(address wallet, string calldata _newImageURI) external onlyServers {
         bytes32 txHash = _computeActionHash("setImageURI", abi.encode(wallet, _newImageURI));
-        if (!confirm(txHash, "setImageURI")) return; 
+        if (!confirm(txHash, "setImageURI")) return;
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         if (bytes(_newImageURI).length == 0) revert EmptyImageURI();
 
@@ -117,6 +117,21 @@ contract LinealCitizens is ERC721, LinealQorum {
         return (p.username, p.imageURI);
     }
 
+    function _update(
+        address to,
+        uint256 tokenId,
+        address auth
+    ) internal override returns (address) {
+        address from = _ownerOf(tokenId);
+
+        // Permitir mint (from == address(0)) y burn (to == address(0))
+        // Bloquear cualquier transferencia entre wallets
+        if (from != address(0) && to != address(0)) {
+            revert NonTransferable();
+        }
+
+        return super._update(to, tokenId, auth);
+    }
     // ── METADATA ─────────────────────────────────────────────────────────────
 
     function tokenURI(uint256 tokenId) public view override returns (string memory) {

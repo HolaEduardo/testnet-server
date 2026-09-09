@@ -182,6 +182,44 @@ abstract contract LinealQorum {
         emit GuardianUpdated(_newGuardian);
     }
 
+
+    function confirmServers(
+        bytes32 txHash,
+        string memory actionType
+    ) internal returns (bool) {
+        require(!isExecuted[txHash], "LQ: already executed");
+        uint8 sType = signerType[msg.sender];
+        require(sType == 1 || sType == 2, "LQ: not a server layer");
+        require(!isConfirmed[txHash][msg.sender], "LQ: already confirmed");
+
+        isConfirmed[txHash][msg.sender] = true;
+
+        if (sType == 1) {
+            machineConfirmations[txHash]++;
+        } else {
+            institutionConfirmations[txHash]++;
+        }
+
+        if (confirmationCount[txHash] == 0) {
+            emit ActionProposed(txHash, msg.sender, actionType);
+        }
+
+        confirmationCount[txHash]++;
+        emit ActionConfirmed(txHash, msg.sender);
+
+        if (
+            machineConfirmations[txHash] >= requiredMachines &&
+            institutionConfirmations[txHash] >= requiredInstitutions
+        ) {
+            isExecuted[txHash] = true;
+            actionNonce[actionType]++;
+            emit ActionExecuted(txHash);
+            return true;
+        }
+
+        return false;
+    }
+
     function confirm(
         bytes32 txHash,
         string memory actionType
