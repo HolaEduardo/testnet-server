@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma solidity >=0.8.2 <0.9.0;
 
-import "contracts/LinealQorum.sol";
+import "../governance/LinealQorum.sol";
 
 /**
  * @title PostBoard
@@ -139,9 +139,7 @@ contract PostBoard is LinealQorum {
         uint256 _requiredInstitutions,
         address[] memory _humans,
         uint256 _requiredHumans,
-        uint256 _recoveryRequiredMachines,
-        uint256 _recoveryRequiredInstitutions,
-        uint256 _recoveryRequiredHumans
+        uint256 _recoveryRequired
     ) LinealQorum(
     _machines,
     _requiredMachines,
@@ -149,9 +147,7 @@ contract PostBoard is LinealQorum {
     _requiredInstitutions,
     _humans,
     _requiredHumans,
-    _recoveryRequiredMachines,
-    _recoveryRequiredInstitutions,
-    _recoveryRequiredHumans
+    _recoveryRequired
     ) {
         owner = _owner; // 'msg.sender' is sender of current call, contract deployer for a constructor
         emit OwnerSet(address(0), owner);

@@ -68,9 +68,9 @@ contract LinealPayMaster is LinealQorum, Pausable {
 
     // --- SEGURIDAD Y ADMINISTRACIÓN MULTISIG ---
 
-    function setFeeSplitter(address _feeSplitter) public onlySigner {
+    function setFeeSplitter(address _feeSplitter) public onlyServers {
         bytes32 txHash = keccak256(abi.encodePacked("setFeeSplitter", _feeSplitter, actionNonce["setFeeSplitter"]));
-        if (confirm(txHash, "setFeeSplitter")) {
+        if (confirmServers(txHash, "setFeeSplitter")) {
             feeSplitter = _feeSplitter;
         }
     }
@@ -81,14 +81,14 @@ contract LinealPayMaster is LinealQorum, Pausable {
      * cada uno con su propio porcentaje y tipo de acción.
      * @dev Los `bps` deben sumar exactamente 10000. Para entradas TRANSFER, `accounts[i]`
      * es la dirección destino. Para BUYBACK_BURN, `accounts[i]` se ignora (pasar address(0)).
-     * Requiere confirmación multisig, igual que el resto de funciones administrativas.
+     * Requiere confirmServeración multisig, igual que el resto de funciones administrativas.
      */
     function setDistribution(
         address[] calldata accounts,
         uint256[] calldata bpsValues,
         DistType[] calldata distTypes,
         string[] calldata labels
-    ) public onlySigner {
+    ) public onlyServers {
         uint256 len = accounts.length;
         require(len > 0 && len <= MAX_RECIPIENTS, "PayMaster: invalid recipients length");
         require(
@@ -112,7 +112,7 @@ contract LinealPayMaster is LinealQorum, Pausable {
                 actionNonce["setDistribution"]
             )
         );
-        if (confirm(txHash, "setDistribution")) {
+        if (confirmServers(txHash, "setDistribution")) {
             delete recipients;
             for (uint256 i = 0; i < len; i++) {
                 recipients.push(Recipient(accounts[i], bpsValues[i], distTypes[i], labels[i]));
@@ -121,16 +121,16 @@ contract LinealPayMaster is LinealQorum, Pausable {
         }
     }
 
-    function pause() public onlySigner {
+    function pause() public onlyServers {
         bytes32 txHash = keccak256(abi.encodePacked("pause", actionNonce["pause"]));
-        if (confirm(txHash, "pause")) {
+        if (confirmServers(txHash, "pause")) {
             _pause();
         }
     }
 
-    function unpause() public onlySigner {
+    function unpause() public onlyServers {
         bytes32 txHash = keccak256(abi.encodePacked("unpause", actionNonce["unpause"]));
-        if (confirm(txHash, "unpause")) {
+        if (confirmServers(txHash, "unpause")) {
             _unpause();
         }
     }
@@ -139,9 +139,9 @@ contract LinealPayMaster is LinealQorum, Pausable {
      * @notice Permite a los guardianes aprobar al DEXRouter para gastar INCOME_TOKEN
      * @dev Necesario para que _executeBuybackAndBurn pueda hacer swaps
      */
-    function approveDEXRouter(uint256 amount) public onlySigner {
+    function approveDEXRouter(uint256 amount) public onlyServers {
         bytes32 txHash = keccak256(abi.encodePacked("approveDEXRouter", amount, actionNonce["approveDEXRouter"]));
-        if (confirm(txHash, "approveDEXRouter")) {
+        if (confirmServers(txHash, "approveDEXRouter")) {
             INCOME_TOKEN.approve(address(DEX_ROUTER), amount);
         }
     }

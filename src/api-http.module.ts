@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DeployController } from './controllers/deploy.controller';
-import OperationSenderService from './services/signingServices/operation.service';
+import { OperationService } from './services/signingServices/operation.service';
 import ArtifactsService from './services/artifactServices/artifacts.service';
 import {DeploymentService} from "./services/deployService/deployment.service";
 import {SignerService} from "./services/signingServices/signer.service";
@@ -33,7 +33,7 @@ import { LinealInstitutionalService } from './services/institutionalServices/lin
       IdentityService,
     DeployService,
     DeploymentService,
-    OperationSenderService,
+    OperationService,
     MessageSignerService,
   ],
 })

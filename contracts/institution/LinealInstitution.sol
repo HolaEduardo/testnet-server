@@ -3,8 +3,8 @@ pragma solidity ^0.8.30;
 
 import "../governance/LinealQorum.sol";
 import "../economy/banks/LinealQorumBank.sol";
-import "contracts/economy/token/LinealToken.sol";
-import "contracts/identity/LinealCitizens.sol";
+import "../economy/token/LinealToken.sol";
+import "../identity/LinealCitizens.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /**

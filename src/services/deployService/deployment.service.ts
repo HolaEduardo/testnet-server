@@ -3,10 +3,10 @@ import {type Hex} from 'viem';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
 import { ethers } from "ethers";
 
-import * as LinealDeployerArtifact from '../../../artifacts/contracts/core/LinealDeployer.sol/LinealDeployer.json';
-import * as LinealCoinArtifact from '../../../artifacts/contracts/economy/token/LinealCoin.sol/LinealCoin.json';
+import * as LinealGenesisArtifact from '../../../artifacts/contracts/kernel/LinealGenesis.sol/LinealGenesis.json';
+import * as LinealTokenArtifact from '../../../artifacts/contracts/economy/token/LinealToken.sol/LinealToken.json';
 import * as LinealInstitutionArtifact from '../../../artifacts/contracts/institution/LinealInstitution.sol/LinealInstitution.json';
-import * as LinealIdentityArtifact from '../../../artifacts/contracts/identity/LinealIdentity.sol/LinealIdentity.json';
+import * as LinealCitizensArtifact from '../../../artifacts/contracts/identity/LinealCitizens.sol/LinealCitizens.json';
 
 @Injectable()
 export class DeploymentService {
@@ -22,11 +22,11 @@ export class DeploymentService {
         const chain = (await import('viem/chains')).baseSepolia;
 
         // ── 1. Deploy GenesisVerifier ──────────────────────────────
-        this.logger.log('[1/2] Deployando LinealDeployer...',  serverWallet.eoaAccount.address);
+        this.logger.log('[1/2] Deployando LinealGenesis...',  serverWallet.eoaAccount.address);
 
         const factoryHash = await serverWallet.walletClient.deployContract({
-            abi: LinealDeployerArtifact.abi,
-            bytecode: LinealDeployerArtifact.bytecode as Hex,
+            abi: LinealGenesisArtifact.abi,
+            bytecode: LinealGenesisArtifact.bytecode as Hex,
             account: serverWallet.eoaAccount,
             chain,
             args: [
@@ -46,10 +46,10 @@ export class DeploymentService {
         });
 
         if (!factoryReceipt.contractAddress) {
-            throw new Error('LinealDeployer deploy falló — sin contractAddress');
+            throw new Error('LinealGenesis deploy falló — sin contractAddress');
         }
 
-        this.logger.log(`LinealDeployer: ${factoryReceipt.contractAddress}`);
+        this.logger.log(`LinealGenesis: ${factoryReceipt.contractAddress}`);
         this.logger.log(`   tx: ${factoryHash}`);
 
         // ── Resultado ──────────────────────────────────────────────
@@ -105,19 +105,19 @@ export class DeploymentService {
         const publicClient = serverWallet.publicClient;
         const chain = (await import('viem/chains')).baseSepolia;
 
-        // 1. Deploy LinealCoin
-        this.logger.log('[1/3] Deployando LinealCoin...', serverWallet.eoaAccount.address);
-        console.log('[LinealDeployer]', coinName);
-        console.log('[LinealDeployer]', institutions);
-        console.log('[LinealCoinArtifact]', usdcAddress);
-        console.log('[LinealCoinArtifact]', machines);
-        console.log('[LinealCoinArtifact]', institutions);
-        console.log('[LinealIdentityArtifact]', operators);
+        // 1. Deploy LinealToken
+        this.logger.log('[1/3] Deployando LinealToken...', serverWallet.eoaAccount.address);
+        console.log('[LinealGenesis]', coinName);
+        console.log('[LinealGenesis]', institutions);
+        console.log('[LinealTokenArtifact]', usdcAddress);
+        console.log('[LinealTokenArtifact]', machines);
+        console.log('[LinealTokenArtifact]', institutions);
+        console.log('[LinealCitizensArtifact]', operators);
 
 
         const coinHash = await serverWallet.walletClient.deployContract({
-            abi: LinealCoinArtifact.abi,
-            bytecode: LinealCoinArtifact.bytecode as Hex,
+            abi: LinealTokenArtifact.abi,
+            bytecode: LinealTokenArtifact.bytecode as Hex,
             account: serverWallet.eoaAccount,
             chain,
             args: [
@@ -133,7 +133,7 @@ export class DeploymentService {
             ],
         });
         const coinReceipt = await publicClient.waitForTransactionReceipt({ hash: coinHash });
-        this.logger.log(`LinealCoin: ${coinReceipt.contractAddress}`);
+        this.logger.log(`LinealToken: ${coinReceipt.contractAddress}`);
 
         // 2. Deploy LinealInstitution
         this.logger.log('[2/3] Deployando LinealInstitution...');
@@ -167,10 +167,10 @@ export class DeploymentService {
         const institutionBank = await this.getBankAddress(contractAddress, new ethers.JsonRpcProvider(rpcUrl));
         // 3. Deploy Linea
         // lIdentity
-        this.logger.log('[3/3] Deployando LinealIdentity...');
+        this.logger.log('[3/3] Deployando LinealCitizens...');
         const idHash = await serverWallet.walletClient.deployContract({
-            abi: LinealIdentityArtifact.abi,
-            bytecode: LinealIdentityArtifact.bytecode as Hex,
+            abi: LinealCitizensArtifact.abi,
+            bytecode: LinealCitizensArtifact.bytecode as Hex,
             account: serverWallet.eoaAccount,
             chain,
             args: [

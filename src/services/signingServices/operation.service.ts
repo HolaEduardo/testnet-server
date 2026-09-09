@@ -1,6 +1,6 @@
 import { BundlerClient } from '../../types/wallet.types';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
-import { Injectable, Logger } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
 import { type Abi, encodeFunctionData, type Hex } from 'viem';
 import ArtifactsService from '../artifactServices/artifacts.service';
@@ -22,10 +22,11 @@ interface UserOpReceipt {
 @Injectable()
 export class OperationService {
   private readonly logger = new Logger(OperationService.name);
-  private readonly walletService: WalletService = new WalletService();
 
   constructor(
-    private readonly artifactsService: ArtifactsService
+    private readonly artifactsService: ArtifactsService,
+    @Inject(forwardRef(() => WalletService))
+    private readonly walletService: WalletService,
   ) {}
 
   async sendOperations(

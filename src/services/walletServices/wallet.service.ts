@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {
     toMetaMaskSmartAccount,
     Implementation,
@@ -32,14 +32,14 @@ export class WalletService {
     private isInitialized = false;
     private readonly logger = new Logger(WalletService.name);
     private web3auth: Web3Auth;
-    private operationService: OperationService;
     private readonly VERIFIER_NAME = 'qorum';
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
-    constructor() {
-        this.operationService = new OperationService();
-    }
+    constructor(
+        @Inject(forwardRef(() => OperationService))
+        private readonly operationService: OperationService,
+    ) {}
 
     async initializeWeb3Auth(): Promise<void> {
         if (this.isInitialized) {

@@ -56,14 +56,14 @@ contract LinealReputation is LinealQorum {
     // ── ADMINISTRACIÓN ───────────────────────────────────────────────────────
 
     /// @notice Habilita o revoca a un contrato LinealIdentity para reportar actividad.
-    function setAuthorizedIdentity(address identityContract, bool authorized) external onlyMachines {
+    function setAuthorizedIdentity(address identityContract, bool authorized) external onlyServers {
         authorizedIdentities[identityContract] = authorized;
         emit IdentityAuthorized(identityContract, authorized);
     }
 
     // ── REGISTRO ─────────────────────────────────────────────────────────────
 
-    function registerWallet(address wallet) external onlyMachines {
+    function registerWallet(address wallet) external onlyServers {
         if (wallet == address(0)) revert InvalidWallet();
         if (reputations[wallet].exists) revert WalletAlreadyRegistered();
 
@@ -79,7 +79,7 @@ contract LinealReputation is LinealQorum {
         address wallet,
         uint256 delta,
         bool positive
-    ) external onlyMachines {
+    ) external onlyServers {
         _updateScore(wallet, delta, positive);
     }
 

@@ -62,12 +62,12 @@ contract LinealTimer is LinealQorum {
      * @notice Libera los tokens bloqueados al receiverAddress una vez que el tiempo de bloqueo ha expirado.
      * @dev Solo puede ser llamada por el propietario (DAO/Multisig) después del unlockTime.
      */
-    function release() public onlySigner {
+    function release() public onlyServers {
         require(block.timestamp >= unlockTime, "LPTimelock: Not yet unlocked");
 
         bytes32 txHash = keccak256(abi.encodePacked("release", actionNonce["release"]));
 
-        if (confirm(txHash, "release")) {
+        if (confirmServers(txHash, "release")) {
             // Obtenemos el balance actual del contrato, que debe ser la cantidad bloqueada.
             uint256 amountToRelease = token.balanceOf(address(this));
             

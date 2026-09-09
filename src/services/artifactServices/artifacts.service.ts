@@ -8,6 +8,8 @@ const CONTRACT_FOLDERS: Record<string, string> = {
   LinealDeployer: 'core',
   LinealQorum: 'core',
   LinealIdentity: 'identity',
+  LinealCitizens: 'identity',
+  LinealReputation: 'identity',
   LinealInstitution: 'institution',
 };
 

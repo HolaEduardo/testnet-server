@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "../../governance/LinealQorum.sol";
+import "../governance/LinealQorum.sol";
 
 /**
  * Neoquor - Tech Artisan
@@ -38,9 +38,9 @@ contract LinealEconomicKernel is LinealQorum {
     /**
      * @notice Autoriza a un contrato (ej. un Liquidity Locker) a liberar tokens.
      */
-    function authorizeIssuer(address _issuer) external onlyMachines {
+    function authorizeIssuer(address _issuer) external onlyServers {
         bytes32 txHash = _computeActionHash("authorizeIssuer", abi.encode(_issuer));
-        if (!confirmMachines(txHash, "authorizeIssuer")) return;
+        if (!confirmServers(txHash, "authorizeIssuer")) return;
         authorizedIssuers[_issuer] = true;
         emit IssuerAuthorized(_issuer);
     }
@@ -48,9 +48,9 @@ contract LinealEconomicKernel is LinealQorum {
     /**
      * @notice Revoca la autorización de emisión.
      */
-    function deauthorizeIssuer(address _issuer) external onlyMachines {
+    function deauthorizeIssuer(address _issuer) external onlyServers {
         bytes32 txHash = _computeActionHash("deauthorizeIssuer", abi.encode(_issuer));
-        if (!confirmMachines(txHash, "deauthorizeIssuer")) return;
+        if (!confirmServers(txHash, "deauthorizeIssuer")) return;
         authorizedIssuers[_issuer] = false;
         emit IssuerDeauthorized(_issuer);
     }
@@ -58,9 +58,9 @@ contract LinealEconomicKernel is LinealQorum {
     /**
      * @notice Registra un banco como oficial del sistema.
      */
-    function registerBank(address _bank) external onlyMachines {
+    function registerBank(address _bank) external onlyServers {
         bytes32 txHash = _computeActionHash("addDimension", abi.encode(_bank));
-        if (!confirmMachines(txHash, "addDimension")) return;
+        if (!confirmServers(txHash, "addDimension")) return;
         officialBanks[_bank] = true;
         emit BankRegistered(_bank);
     }

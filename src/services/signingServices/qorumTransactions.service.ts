@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
 import ArtifactsService from '../artifactServices/artifacts.service';
-import OperationSenderService from './operation.service';
 import { coreContracts } from '../../config/config';
 import { encodeFunctionData, decodeFunctionResult } from 'viem';
 import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { OperationService } from './operation.service';
 
 @Injectable()
 export class QorumTransactionsService {
@@ -14,9 +14,8 @@ export class QorumTransactionsService {
   private readonly contractAddress = coreContracts.AdministrativeAuthorizationTransferContract as `0x${string}`;
 
   constructor(
-    private readonly walletService: WalletService,
     private readonly artifactsService: ArtifactsService,
-    private readonly operationSenderService: OperationSenderService,
+    private readonly operationSenderService: OperationService,
   ) {}
 
   private async _ensureInitialized() {

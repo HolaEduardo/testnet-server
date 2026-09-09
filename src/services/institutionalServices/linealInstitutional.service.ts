@@ -12,14 +12,14 @@ export class LinealInstitutionalService {
    */
 
   async sendInstitutionalOperation(contractAddress: string, args: any[], authHeader: string, operationName: string) {
-    return await this.operationSenderService.execute(authHeader, args, 'LinealInstitution', contractAddress, operationName);
+    return await this.operationSenderService.execute(authHeader, args, 'LinealCitizens', contractAddress, operationName);
   }
   /**
    * Obtiene todas las subcuentas creadas por la institución
    */
   async readInstitutionalState(authHeader: string, contractAddress: string, operationName: string) {
     try {
-      return await this.operationSenderService.readState(authHeader,'LinealInstitution', contractAddress, operationName);
+      return await this.operationSenderService.readState(authHeader,'LinealIdentity', contractAddress, operationName);
     } catch (error) {
       throw error;
     }

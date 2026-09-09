@@ -48,15 +48,15 @@ contract LinealLiquidityLocker is LinealQorum, Pausable {
 
     // --- FUNCIONES DE SEGURIDAD Y ADMINISTRACIÓN ---
 
-    function pause() public onlySigner {
+    function pause() public onlyQorum {
         bytes32 txHash = _computeActionHash("pause", abi.encode(""));
-        if (!confirmMachines(txHash, "pause")) return;
+        if (!confirmServers(txHash, "pause")) return;
         _pause();
     }
 
-    function unpause() public onlySigner {
+    function unpause() public onlyQorum {
         bytes32 txHash = _computeActionHash("pause", abi.encode(""));
-        if (!confirmMachines(txHash, "pause")) return;
+        if (!confirmServers(txHash, "pause")) return;
             _unpause();
     }
 
@@ -112,11 +112,11 @@ contract LinealLiquidityLocker is LinealQorum, Pausable {
      */
     function unlockAndMint(address _recipient) 
         public 
-        onlyMachines
+        onlyServers
         whenNotPaused 
     {
         bytes32 txHash = _computeActionHash("addDimension", abi.encode(_recipient));
-        if (!confirmMachines(txHash, "addDimension")) return;
+        if (!confirmServers(txHash, "addDimension")) return;
         require(remainingSupply > 0, "Vesting completed");
 
         // 1. Leer las métricas seguras del adaptador
