@@ -42,10 +42,10 @@ contract LinealGenesis {
             "Lineal Citizen's", 
             "LC",
             _machines,
-            _requiredMachines,
             _institutions,
-            _requiredInstitutions,
             _humans,
+            _requiredMachines,
+            _requiredInstitutions,
             _requiredHumans,
             _recoveryQuorum
         );

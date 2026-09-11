@@ -13,6 +13,7 @@ contract LinealCitizens is ERC721, LinealQorum {
     mapping(string => bool) public usernameTaken;
 
     struct Profile {
+        uint256 tokenId;
         string username;
         string imageURI;
     }
@@ -41,10 +42,10 @@ contract LinealCitizens is ERC721, LinealQorum {
         string  memory _identityCardName,
         string memory _identityCardSymbol,
         address[] memory _machines,
-        uint256 _requiredMachines,
         address[] memory _institutions,
-        uint256 _requiredInstitutions,
         address[] memory _humans,
+        uint256 _requiredInstitutions,
+        uint256 _requiredMachines,
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
     ) LinealQorum(
@@ -91,6 +92,7 @@ contract LinealCitizens is ERC721, LinealQorum {
         _mint(wallet, tokenId);
 
         Profile storage p = profiles[wallet];
+        p.tokenId = tokenId;
         p.username = _name;
         p.imageURI = _imageURI;
 
@@ -109,12 +111,19 @@ contract LinealCitizens is ERC721, LinealQorum {
     }
 
     function getProfile(address wallet) external view returns (
+        uint256 _tokenId,
         string memory _name,
         string memory _imageURI
     ) {
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         Profile storage p = profiles[wallet];
-        return (p.username, p.imageURI);
+        return (p.tokenId, p.username, p.imageURI);
+    }
+
+    function getTokenCounter() external view returns (
+        uint256 _tokenCounter
+    ) {
+        return tokenCounter;
     }
 
     function _update(

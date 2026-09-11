@@ -36,6 +36,7 @@ contract LinealReputation is LinealQorum {
     error NotAuthorizedIdentity();
 
     constructor(
+        address identityContract,
         address[] memory _machines,
         uint256 _requiredMachines,
         address[] memory _institutions,
@@ -44,14 +45,17 @@ contract LinealReputation is LinealQorum {
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
     ) LinealQorum(
-        _machines,
-        _requiredMachines,
-        _institutions,
-        _requiredInstitutions,
-        _humans,
-        _requiredHumans,
-        _recoveryQuorum
-    ) {}
+    _machines,
+    _requiredMachines,
+    _institutions,
+    _requiredInstitutions,
+    _humans,
+    _requiredHumans,
+    _recoveryQuorum
+    ) {
+        authorizedIdentities[identityContract] = true;
+        emit IdentityAuthorized(identityContract, true);
+    }
 
     // ── ADMINISTRACIÓN ───────────────────────────────────────────────────────
 
