@@ -12,7 +12,7 @@ import {LinealIdentityService} from "./services/deployService/linealIdentity.ser
 import {IdentityService} from "./services/userServices/linealIdentity.service";
 import {UserController} from "./controllers/userController.controller";
 import { MessageSignerService } from './services/signingServices/messageSigner.service';
-import {InstitutionalController} from "./controllers/institutionalController.controller";
+import {InstitutionalController} from "./controllers/operationController.controller";
 import { LinealInstitutionalService } from './services/institutionalServices/linealInstitutional.service';
 
 @Module({

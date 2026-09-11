@@ -11,8 +11,8 @@ export class LinealInstitutionalService {
    * Vincula un contrato de identidad a la institución
    */
 
-  async sendInstitutionalOperation(contractAddress: string, args: any[], authHeader: string, operationName: string) {
-    return await this.operationSenderService.execute(authHeader, args, 'LinealCitizens', contractAddress, operationName);
+  async sendInstitutionalOperation(contractName: string, contractAddress: string, args: any[], authHeader: string, operationName: string) {
+    return await this.operationSenderService.execute(authHeader, args, contractName, contractAddress, operationName);
   }
   /**
    * Obtiene todas las subcuentas creadas por la institución

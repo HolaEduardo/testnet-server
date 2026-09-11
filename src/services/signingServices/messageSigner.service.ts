@@ -1,6 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { recoverMessageAddress } from 'viem';
 import {WalletService} from '../walletServices/wallet.service';
+import { OperationService } from './operation.service';
+const ERC20_TRANSFER_ABI = [
+  {
+    name: 'transfer',
+    type: 'function',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'to', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [{ name: '', type: 'bool' }],
+  },
+] as const;
 
 export interface Endorsement {
   wallet: string;
@@ -17,23 +30,40 @@ export interface EndorseResult {
 export class MessageSignerService {
   private readonly logger = new Logger(MessageSignerService.name);
 
-  constructor(private walletService: WalletService) {}
+  constructor(private walletService: WalletService,
+  private readonly operationSenderService: OperationService) {}
 
   /**
    * Signs an arbitrary message with the SmartAccount of the user identified by tokenId.
    * Returns the signature and the signer address.
    */
-  async signMessage(tokenId: string, message: string): Promise<{ signature: string; address: string }> {
+  async signMessage(tokenId: string, message: string, body: any): Promise<{ signature: string; receipt: string;address: string }> {
     const userWallet = await this.walletService.userConnectWithToken(tokenId);
 
-    this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`);
-
+    this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`)
     const signature = await userWallet.smartAccount.signMessage({ message });
 
     this.logger.log(`📩 Signature: ${signature}`);
+    // Parsear amount evitando errores de punto flotante
+    const parts = body.amount.split('.');
+    const wholePart = parts[0] || '0';
+    const decimalPart = (parts[1] || '').padEnd(body.decimals, '0').slice(0, body.decimals);
+    const amountInSmallestUnit = BigInt(wholePart + decimalPart);
 
+    const receipt = await this.operationSenderService.sendOperations(
+      userWallet,
+      [
+        {
+          to: body.contractAddress as `0x${string}`,
+          abi: ERC20_TRANSFER_ABI as any,
+          functionName: 'transfer',
+          args: [body.to, amountInSmallestUnit],
+        },
+      ]
+    );
     return {
       signature,
+      receipt,
       address: userWallet.smartAccount.address,
     };
   }
