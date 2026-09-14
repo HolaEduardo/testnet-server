@@ -68,7 +68,7 @@ export class WalletController {
       wallet,
       [
         {
-          to: body.contractAddress as `0x${string}`,
+          to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" as `0x${string}`,
           abi: ERC20_TRANSFER_ABI as any,
           functionName: 'transfer',
           args: [body.to, amountInSmallestUnit],
