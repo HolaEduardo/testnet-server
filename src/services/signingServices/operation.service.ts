@@ -1,4 +1,3 @@
-import { BundlerClient } from '../../types/wallet.types';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
