@@ -122,15 +122,32 @@ export class OperationService {
   async readState(authHeader: string, args: any, contractName: string, contractAddress: any, functionName?: string) {
     const wallet = await this.walletService.userConnectWithEoa(authHeader);
     const artifact = await this.artifactsService.getArtifactByName(contractName);
-    return  wallet.publicClient.readContract({
+    const response = await  wallet.publicClient.readContract({
       address: contractAddress as `0x${string}`,
       abi: artifact.abi,
       functionName: functionName,
       args: args,
     });
 
+    const bigint = this.serializeBigInt(response);
+    return bigint;
+
   }
 
+  private serializeBigInt(value: unknown): unknown {
+    if (typeof value === 'bigint') {
+      return value.toString();
+    }
+    if (Array.isArray(value)) {
+      return value.map((v) => this.serializeBigInt(v));
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, this.serializeBigInt(v)]),
+      );
+    }
+    return value;
+  }
   /**
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
