@@ -3,11 +3,17 @@ pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/utils/Base64.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "../governance/LinealQorum.sol";
 
-contract LinealCitizens is ERC721, LinealQorum {
+/**
+ * @title LinealCitizens - NeoQuor
+ * @notice Contrato estándar para emitir identidad encriptada.
+ */
+contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
 
     uint256 public tokenCounter;
+    uint256 public mintReward = 50 ether;
 
     mapping(address => uint256) public walletToToken;
     mapping(string => bool) public usernameTaken;
@@ -27,6 +33,10 @@ contract LinealCitizens is ERC721, LinealQorum {
         string imageURI
     );
     event ImageURIUpdated(address indexed wallet, string newImageURI);
+    event Deposited(address indexed from, uint256 amount);
+    event MintRewardPaid(address indexed wallet, uint256 amount);
+    event MintRewardSkipped(address indexed wallet, uint256 amount);
+    event MintRewardUpdated(uint256 newAmount);
 
     error InvalidWallet();
     error ProfileAlreadyExists();
@@ -38,6 +48,9 @@ contract LinealCitizens is ERC721, LinealQorum {
     error NonTransferable();
     error TokenDoesNotExist();
     error OwnershipLocked();
+    error InsufficientContractBalance();
+    error RewardTransferFailed();
+
     constructor(
         string  memory _identityCardName,
         string memory _identityCardSymbol,
@@ -61,6 +74,23 @@ contract LinealCitizens is ERC721, LinealQorum {
     {
     }
 
+    /// @notice Permite depositar ETH al contrato para fondear las recompensas de minteo.
+    receive() external payable {
+        emit Deposited(msg.sender, msg.value);
+    }
+
+    /// @notice Igual que receive(), por si preferís llamarlo explícitamente en vez de un simple transfer.
+    function deposit() external payable {
+        emit Deposited(msg.sender, msg.value);
+    }
+
+    /// @notice Permite ajustar el monto de recompensa por minteo (multisig).
+    function setMintReward(uint256 _newAmount) external onlyServers {
+        bytes32 txHash = _computeActionHash("setMintReward", abi.encode(_newAmount));
+        if (!confirmServers(txHash, "setMintReward")) return;
+        mintReward = _newAmount;
+        emit MintRewardUpdated(_newAmount);
+    }
 
     /**
      * @notice Mintea un perfil, asignando su SVG (hosteado en tu servidor) en el momento.
@@ -72,7 +102,7 @@ contract LinealCitizens is ERC721, LinealQorum {
         address wallet,
         string calldata _name,
         string calldata _imageURI
-    ) external onlyServers {
+    ) external nonReentrant onlyServers {
         if (wallet == address(0)) revert InvalidWallet();
         if (walletToToken[wallet] != 0) revert ProfileAlreadyExists();
 
@@ -83,6 +113,8 @@ contract LinealCitizens is ERC721, LinealQorum {
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
         bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI));
         if (!confirmServers(txHash, "mintProfile")) return;
+
+        // ── EFFECTS: todo el estado se actualiza antes de tocar ETH ──
         tokenCounter++;
         uint256 tokenId = tokenCounter;
 
@@ -97,6 +129,15 @@ contract LinealCitizens is ERC721, LinealQorum {
         p.imageURI = _imageURI;
 
         emit ProfileMinted(tokenId, wallet, _name, _imageURI);
+
+        // ── INTERACTION: pago de la recompensa al final ──
+        uint256 reward = mintReward;
+        if (reward > 0) {
+            if (address(this).balance < reward) revert InsufficientContractBalance();
+            (bool ok, ) = wallet.call{value: reward}("");
+            if (!ok) revert RewardTransferFailed();
+            emit MintRewardPaid(wallet, reward);
+        }
     }
 
     /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
@@ -124,6 +165,10 @@ contract LinealCitizens is ERC721, LinealQorum {
         uint256 _tokenCounter
     ) {
         return tokenCounter;
+    }
+
+    function getContractBalance() external view returns (uint256) {
+        return address(this).balance;
     }
 
     function _update(
