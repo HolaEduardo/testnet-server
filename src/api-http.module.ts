@@ -4,13 +4,10 @@ import { OperationService } from './services/signingServices/operation.service';
 import ArtifactsService from './services/artifactServices/artifacts.service';
 import {DeploymentService} from "./services/deployService/deployment.service";
 import {SignerService} from "./services/signingServices/signer.service";
-import DeployService from "./services/deployService/deploy.service";
 import {CallsService} from "./services/artifactServices/callService";
 import {WalletService} from './services/walletServices/wallet.service';
 import {WalletController} from "./controllers/walletController.controller";
-import {LinealIdentityService} from "./services/deployService/linealIdentity.service";
 import {IdentityService} from "./services/userServices/linealIdentity.service";
-import {UserController} from "./controllers/userController.controller";
 import { MessageSignerService } from './services/signingServices/messageSigner.service';
 import {InstitutionalController} from "./controllers/operationController.controller";
 import { LinealInstitutionalService } from './services/institutionalServices/linealInstitutional.service';
@@ -20,7 +17,6 @@ import { LinealInstitutionalService } from './services/institutionalServices/lin
   controllers: [
     DeployController,
       WalletController,
-      UserController,
     InstitutionalController
   ],
   providers: [
@@ -29,9 +25,7 @@ import { LinealInstitutionalService } from './services/institutionalServices/lin
     CallsService,
     ArtifactsService,
     SignerService,
-    LinealIdentityService,
       IdentityService,
-    DeployService,
     DeploymentService,
     OperationService,
     MessageSignerService,

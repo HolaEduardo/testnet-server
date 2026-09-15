@@ -1,22 +1,12 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
-import {
-    toMetaMaskSmartAccount,
-    Implementation,
-} from '@metamask/smart-accounts-kit';
-import {
-    createPublicClient,
-    createWalletClient,
-    formatEther,
-    http,
-    keccak256,
-    type PublicClient,
-    toHex,
-} from 'viem';
+import { Implementation, toMetaMaskSmartAccount } from '@metamask/smart-accounts-kit';
+import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
 import { baseSepolia } from 'viem/chains';
+import { Chain } from 'viem';
 import { Web3Auth } from '@web3auth/node-sdk';
-import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { OperationService } from '../signingServices/operation.service';
 
 interface Web3AuthProvider {
@@ -164,7 +154,7 @@ export class WalletService {
             eoaAccount: localEoaAccount,
             eoaAddress: localEoaAccount.address,
             smartAccountAddress: finalSmartAccount.address,
-            ethBalance: ethBalance,
+            ethBalance: ethBalance
         };
 
         if (!finalSmartAccount.isDeployed) {
@@ -187,10 +177,84 @@ export class WalletService {
         return connectedWallet;
     }
 
+    /**
+     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
+     */
+    public async userConnectWithEoa(
+      tokenId: string, isMe: boolean = false,
+    ): Promise<ConnectedEoaWallet | any> {
+        if (!this.web3auth) {
+            throw new Error(
+              'Web3Auth not initialized. please wait for server start.',
+            );
+        }
+
+        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
+
+
+        this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
+
+        const result = (await this.web3auth.connect({
+            authConnectionId: this.VERIFIER_NAME,
+            idToken: token,
+        })) as Web3AuthConnectResult;
+        const privateKeyHex = await result.provider.request({
+            method: 'private_key',
+        });
+
+        const account = privateKeyToAccount(`0x${privateKeyHex}`);
+
+        const chain: Chain = {
+            id: 1312, // OJO: además pusiste id: 1, pero tu chainId real es 1312 según tu genesis.json
+            name: 'Lineal Qorum',
+            nativeCurrency: { name: 'Qorum', symbol: 'QRM', decimals: 18 },
+            rpcUrls: {
+                default: {
+                    http: ['https://rpc.qorum.one'],
+                },
+            },
+        };
+
+        const walletClient = createWalletClient({
+            account: account,
+            chain: chain,
+            transport: http("https://rpc.qorum.one"),
+        });
+
+        const publicClient = this._initCreatePublicClientQorum(chain);
+
+        const balance = await publicClient.getBalance({
+            address: account.address
+        });
+
+        if (isMe) {
+            return {
+                eoaAddress: account.address,
+                balance: formatEther(balance),
+            };
+        }
+
+        return {
+            publicClient: publicClient,
+            walletClient: walletClient,
+            eoaAccount: account,
+            eoaAddress: account.address,
+            chain: chain
+        };
+    }
+
     private _initCreatePublicClient() {
         return createPublicClient({
             chain: baseSepolia,
             transport: http(),
         }) as PublicClient;
     }
+
+    private _initCreatePublicClientQorum(chain) {
+        return createPublicClient({
+            chain: chain,
+            transport: http("https://rpc.qorum.one"),
+        }) as PublicClient;
+    }
+
 }

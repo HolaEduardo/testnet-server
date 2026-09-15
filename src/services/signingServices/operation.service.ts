@@ -1,17 +1,9 @@
 import { BundlerClient } from '../../types/wallet.types';
-import { ConnectedWallet } from '../../interfaces/wallet.interface';
+import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
 import { type Abi, encodeFunctionData, type Hex } from 'viem';
 import ArtifactsService from '../artifactServices/artifacts.service';
-
-interface CallParams {
-  to: Hex;
-  abi: Abi;
-  functionName: string;
-  args?: unknown[];
-  value?: string | number | bigint;
-}
 
 interface UserOpReceipt {
   receipt: {
@@ -90,13 +82,51 @@ export class OperationService {
     });
   }
 
-  async readState(authHeader: string, contractName: string, contractAddress: any, operationName?: string) {
-    const wallet = await this.walletService.userConnectWithToken(authHeader);
+  /**
+   * Envía las llamadas directamente como transacciones EOA (sin bundler/UserOp).
+   * Requiere que `wallet.walletClient` esté configurado con `wallet.account` (viem Account/EOA).
+   * Ejecuta las calls secuencialmente y espera cada receipt antes de la siguiente,
+   * para evitar problemas de nonce en paralelo.
+   */
+  async sendEOAOperations(
+    wallet: ConnectedEoaWallet,
+    allCalls: { to: Hex; data: Hex; value?: bigint }[] = [],
+  ) {
+    const receipts: { transactionHash: Hex }[] = [];
+
+    for (const call of allCalls) {
+      const txHash = await wallet.walletClient.sendTransaction({
+        account: wallet.eoaAccount,
+        to: call.to,
+        data: call.data,
+        value: call.value ?? 0n,
+        chain: undefined,
+      });
+
+      const receipt = await wallet.publicClient.waitForTransactionReceipt({
+        hash: txHash,
+      });
+
+      if (receipt.status !== 'success') {
+        throw new Error(`EOA tx ${txHash} revertida (status: ${receipt.status})`);
+      }
+
+      this.logger.log(`Confirmed in tx: ${receipt.transactionHash}`);
+      receipts.push({ transactionHash: receipt.transactionHash });
+    }
+
+    // Mantenemos la forma de UserOpReceipt para no romper a quien consuma execute()
+    return { receipt: receipts[receipts.length - 1] };
+  }
+
+  async readState(authHeader: string, args: any, contractName: string, contractAddress: any, functionName?: string) {
+    const wallet = await this.walletService.userConnectWithEoa(authHeader);
     const artifact = await this.artifactsService.getArtifactByName(contractName);
-    const subAccounts = await wallet.publicClient.readContract({
+    return  wallet.publicClient.readContract({
       address: contractAddress as `0x${string}`,
       abi: artifact.abi,
-      functionName: operationName,
+      functionName: functionName,
+      args: args,
     });
 
   }
@@ -147,5 +177,41 @@ export class OperationService {
       throw error;
     }
   }
-}
 
+  async executeEOA(authHeader: string, args: any[], contractName: string, contractAddress: any, functionName?: string) {
+    try {
+      const artifact = await this.artifactsService.getArtifactByName(contractName);
+
+      const wallet = await this.walletService.userConnectWithEoa(authHeader);
+      this.logger.log(`EOA: ${wallet.eoaAccount.address}`);
+
+      const data = encodeFunctionData({
+        abi: artifact.abi,
+        functionName: functionName,
+        args: args,
+      });
+
+      const calls = [{
+        to: contractAddress as `0x${string}`,
+        data,
+        value: 0n,
+      }];
+
+      this.logger.log(
+        `📦 Sending EOA tx${functionName ? ` (${functionName})` : ''}...`,
+      );
+
+      const result = await this.sendEOAOperations(wallet, calls);
+      return {
+        transactionHash: result.receipt.transactionHash,
+      };
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(errorMessage);
+      if (errorStack) this.logger.error(errorStack);
+      throw error;
+    }
+  }
+}

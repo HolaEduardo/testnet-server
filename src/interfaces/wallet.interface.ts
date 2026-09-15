@@ -19,3 +19,10 @@ export interface ConnectedWallet {
   smartAccountAddress: string;
   ethBalance?: string;
 }
+export interface ConnectedEoaWallet {
+  eoaAccount: EOAAccount;
+  publicClient: PublicClient;
+  walletClient: WalletClient;
+  eoaAddress: string;
+  chain: any;
+}
