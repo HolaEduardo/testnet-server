@@ -44,11 +44,6 @@ export class MessageSignerService {
     console.log('message', message);
 
     // Firma (SmartAccount)
-    const userWallet = await this.walletService.userConnectWithToken(tokenId);
-    this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`);
-    const signature = await userWallet.smartAccount.signMessage({ message });
-    this.logger.log(`📩 Signature: ${signature}`);
-
     // Envío de 0.1 ETH fijo desde la EOA
     const eoaWallet = await this.walletService.userConnectWithEoa(tokenId);
     this.logger.log(
@@ -59,10 +54,21 @@ export class MessageSignerService {
       { to: body.to as `0x${string}`, data: '0x', value: FIXED_VALUE },
     ]);
 
+    this.logger.log(`📩 Transaction receipt: ${JSON.stringify(receipt)}`);
+
+    // Firma (soulWallet)
+
+    const messageText =
+      typeof message === 'object' ? JSON.stringify(message) : String(message);
+
+    const signature = await eoaWallet.walletClient.signMessage({
+      account: eoaWallet.eoaAccount,
+      message: messageText,
+    });
+
     return {
       signature,
       receipt,
-      address: userWallet.smartAccount.address,
       sender: eoaWallet.eoaAccount.address,
     };
   }
