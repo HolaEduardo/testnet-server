@@ -22,7 +22,7 @@ interface ILinealIdentityMinter {
 contract LinealInstitution is LinealQorum {
 
     string public institutionName;
-    address public linealIdentity;
+    address public linealCitizens;
     address public linealCoin;
     address public institutionBank;
     address public stableCoin;
@@ -68,25 +68,19 @@ contract LinealInstitution is LinealQorum {
         institutionName = _institutionName;
     }
 
-    function setLinealContracts(address _linealIdentity, address _linealToken, address _institutionBank, address _stableCoinAddress)
+    function setLinealContracts(address _linealCitizens, address _linealToken, address _institutionBank, address
+        _stableCoinAddress)
     external onlyServers {
-        if (address(linealIdentity) != address(0)) revert IdentityAlreadyLinked();
-        if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
-        linealIdentity = _linealIdentity;
+        if (address(linealCitizens) != address(0)) revert IdentityAlreadyLinked();
+        if (_linealCitizens == address(0)) revert InvalidIdentityAddress();
+        linealCitizens = _linealCitizens;
         linealCoin = _linealToken;
         institutionBank = _institutionBank;
         stableCoin = _stableCoinAddress;   // ← faltaba
-        emit IdentityLinked(_linealIdentity);
+        emit IdentityLinked(_linealCitizens);
         emit BankLinked(_institutionBank);
     }
 
-    function issueIdentity(address wallet, string calldata username, string calldata imageURI) external onlyServers {
-        if (address(linealIdentity) == address(0)) revert IdentityNotLinked();
-        bytes32 txHash = _computeActionHash("issueIdentity", abi.encode(wallet, username, imageURI));
-        if (!confirm(txHash, "issueIdentity")) return; 
-        LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI);
-            emit ProfileIssued(msg.sender, username, imageURI);
-    }
     /**
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.

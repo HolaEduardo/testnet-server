@@ -1,12 +1,12 @@
-const { buildPoseidon } = require("circomlibjs");
-const fs = require("fs");
+import { buildPoseidon } from "circomlibjs";
+import fs from "fs";
 
 async function main() {
     const poseidon = await buildPoseidon();
     const F = poseidon.F;
 
     // Tu secreto (privado) — cámbialo por uno real/aleatorio
-    const secret = 123456789n;
+    const secret = 21888242871839275222246405745257275088548364427303576257145678537335903317249n;
 
     // Poseidon(secret) → esto es lo que registrarías on-chain con setQuantumCommitment()
     const commitmentField = poseidon([secret]);

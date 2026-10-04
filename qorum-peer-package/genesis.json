@@ -1,0 +1,35 @@
+{
+    "config": {
+        "chainId": 1312,
+        "berlinBlock": 0,
+        "londonBlock": 0,
+        "shanghaiTime": 0,
+        "cancunTime": 0,
+        "qbft": {
+            "blockperiodseconds": 2,
+            "epochlength": 30000,
+            "requesttimeoutseconds": 4
+        }
+    },
+    "nonce": "0x0",
+    "timestamp": "0x0",
+    "difficulty": "0x1",
+    "gasLimit": "0x1fffffffffffff",
+
+    "mixHash": "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
+    "coinbase": "0x0000000000000000000000000000000000000000",
+    "alloc": {
+        "fe3b557e8fb62b89f4916b721be55ceb828dbd73": {
+            "balance": "0xD3C21BCECCEDA1000000",
+            "comment": "Genesis account with 1M ETH"
+        },
+        "3fab184622dc19b6109349b94811493bf2a45362": {
+            "balance": "0x56BC75E2D63100000",
+            "comment": "CREATE2 deployer funder"
+        }
+    },
+    "extraData": "0xf87aa00000000000000000000000000000000000000000000000000000000000000000f85494b5fd24f3382bd38bdfaa16367c0075491354382b949585540ca78746e6ea9e076aa332e5c62207445894248164aacb828a6574d6653c0c919d3b1da6a50294dbe5db8a7b2ed848d42425b47d1e150a0e869ae9c080c0",
+    "number": "0x0",
+    "gasUsed": "0x0",
+    "parentHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}

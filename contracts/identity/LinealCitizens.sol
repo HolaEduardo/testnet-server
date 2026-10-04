@@ -8,12 +8,13 @@ import "../governance/LinealQorum.sol";
 
 /**
  * @title LinealCitizens - NeoQuor
- * @notice Contrato estándar para emitir identidad encriptada.
+ * @notice Identidad soulbound. Cada emisión paga 5 QRM a la wallet que recibe el perfil.
  */
 contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
 
+    uint256 public constant MINT_REWARD = 5 ether; // 5 QRM por emisión
+
     uint256 public tokenCounter;
-    uint256 public mintReward = 50 ether;
 
     mapping(address => uint256) public walletToToken;
     mapping(string => bool) public usernameTaken;
@@ -35,8 +36,6 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
     event ImageURIUpdated(address indexed wallet, string newImageURI);
     event Deposited(address indexed from, uint256 amount);
     event MintRewardPaid(address indexed wallet, uint256 amount);
-    event MintRewardSkipped(address indexed wallet, uint256 amount);
-    event MintRewardUpdated(uint256 newAmount);
 
     error InvalidWallet();
     error ProfileAlreadyExists();
@@ -47,12 +46,11 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
     error EmptyImageURI();
     error NonTransferable();
     error TokenDoesNotExist();
-    error OwnershipLocked();
     error InsufficientContractBalance();
     error RewardTransferFailed();
 
     constructor(
-        string  memory _identityCardName,
+        string memory _identityCardName,
         string memory _identityCardSymbol,
         address[] memory _machines,
         address[] memory _institutions,
@@ -61,7 +59,8 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         uint256 _requiredMachines,
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
-    ) LinealQorum(
+    )
+    LinealQorum(
     _machines,
     _requiredMachines,
     _institutions,
@@ -71,32 +70,22 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
     _recoveryQuorum
     )
     ERC721(_identityCardName, _identityCardSymbol)
-    {
-    }
+    {}
 
-    /// @notice Permite depositar ETH al contrato para fondear las recompensas de minteo.
+    /// @notice Depositar QRM para fondear las recompensas.
     receive() external payable {
         emit Deposited(msg.sender, msg.value);
     }
 
-    /// @notice Igual que receive(), por si preferís llamarlo explícitamente en vez de un simple transfer.
     function deposit() external payable {
         emit Deposited(msg.sender, msg.value);
     }
 
-    /// @notice Permite ajustar el monto de recompensa por minteo (multisig).
-    function setMintReward(uint256 _newAmount) external onlyServers {
-        bytes32 txHash = _computeActionHash("setMintReward", abi.encode(_newAmount));
-        if (!confirmServers(txHash, "setMintReward")) return;
-        mintReward = _newAmount;
-        emit MintRewardUpdated(_newAmount);
-    }
-
     /**
-     * @notice Mintea un perfil, asignando su SVG (hosteado en tu servidor) en el momento.
-     * @param wallet          Wallet a la que se le emite el perfil.
-     * @param _name       Username del perfil.
-     * @param _imageURI       URL completa al SVG en tu servidor (ej. "https://tuservidor.com/svg/abc123.svg").
+     * @notice Mintea un perfil (quórum de servers) y paga 5 QRM a `wallet`.
+     * @param wallet    Wallet que recibe el perfil y la recompensa.
+     * @param _name     Username (máx. 32 bytes).
+     * @param _imageURI URL completa al SVG.
      */
     function mintProfile(
         address wallet,
@@ -111,10 +100,17 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         if (len > 32) revert UsernameTooLong();
         if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
-        bytes32 txHash = _computeActionHash("mintProfile", abi.encode(_name, _imageURI));
+
+        // Falla desde la primera confirmación si la bóveda no cubre la recompensa
+        if (address(this).balance < MINT_REWARD) revert InsufficientContractBalance();
+
+        bytes32 txHash = _computeActionHash(
+            "mintProfile",
+            abi.encode(wallet, _name, _imageURI)
+        );
         if (!confirmServers(txHash, "mintProfile")) return;
 
-        // ── EFFECTS: todo el estado se actualiza antes de tocar ETH ──
+        // ── EFFECTS ──
         tokenCounter++;
         uint256 tokenId = tokenCounter;
 
@@ -130,22 +126,19 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
 
         emit ProfileMinted(tokenId, wallet, _name, _imageURI);
 
-        // ── INTERACTION: pago de la recompensa al final ──
-        uint256 reward = mintReward;
-        if (reward > 0) {
-            if (address(this).balance < reward) revert InsufficientContractBalance();
-            (bool ok, ) = wallet.call{value: reward}("");
-            if (!ok) revert RewardTransferFailed();
-            emit MintRewardPaid(wallet, reward);
-        }
+        // ── INTERACTION: pago de 5 QRM al final ──
+        (bool ok, ) = wallet.call{value: MINT_REWARD}("");
+        if (!ok) revert RewardTransferFailed();
+        emit MintRewardPaid(wallet, MINT_REWARD);
     }
 
-    /// @notice Permite actualizar la imagen de un perfil ya existente (ej. si migrás de servidor).
+    /// @notice Actualiza la imagen de un perfil existente (quórum de servers).
     function setImageURI(address wallet, string calldata _newImageURI) external onlyServers {
-        bytes32 txHash = _computeActionHash("setImageURI", abi.encode(wallet, _newImageURI));
-        if (!confirm(txHash, "setImageURI")) return;
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         if (bytes(_newImageURI).length == 0) revert EmptyImageURI();
+
+        bytes32 txHash = _computeActionHash("setImageURI", abi.encode(wallet, _newImageURI));
+        if (!confirmServers(txHash, "setImageURI")) return;
 
         profiles[wallet].imageURI = _newImageURI;
         emit ImageURIUpdated(wallet, _newImageURI);
@@ -161,14 +154,17 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         return (p.tokenId, p.username, p.imageURI);
     }
 
-    function getTokenCounter() external view returns (
-        uint256 _tokenCounter
-    ) {
+    function getTokenCounter() external view returns (uint256) {
         return tokenCounter;
     }
 
     function getContractBalance() external view returns (uint256) {
         return address(this).balance;
+    }
+
+    /// @notice Cuántas emisiones cubre el saldo actual.
+    function remainingMints() external view returns (uint256) {
+        return address(this).balance / MINT_REWARD;
     }
 
     function _update(
@@ -177,16 +173,9 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         address auth
     ) internal override returns (address) {
         address from = _ownerOf(tokenId);
-
-        // Permitir mint (from == address(0)) y burn (to == address(0))
-        // Bloquear cualquier transferencia entre wallets
-        if (from != address(0) && to != address(0)) {
-            revert NonTransferable();
-        }
-
+        if (from != address(0) && to != address(0)) revert NonTransferable();
         return super._update(to, tokenId, auth);
     }
-    // ── METADATA ─────────────────────────────────────────────────────────────
 
     function tokenURI(uint256 tokenId) public view override returns (string memory) {
         address wallet = _ownerOf(tokenId);
