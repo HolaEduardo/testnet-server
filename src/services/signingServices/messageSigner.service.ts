@@ -37,29 +37,33 @@ export class MessageSignerService {
   private readonly operationSenderService: OperationService) {}
   async signMessage(
     tokenId: string,
-    message: string,
-    body: { to: string },
-  ): Promise<{ signature: string; receipt: any; sender: string }> {
+    message: string | Record<string, any>,
+  ): Promise<{ signature: string; receipt: any; sender: string; recipient: string }> {
+    // El mensaje puede llegar como string JSON o como objeto
+    const messageObj: Record<string, any> =
+      typeof message === 'string' ? JSON.parse(message) : message;
 
-    console.log('message', message);
+    const recipient = messageObj?.authorWallet;
+    if (!recipient ) {
+      throw new Error(`authorWallet inválido o ausente: ${recipient}`);
+    }
 
-    // Firma (SmartAccount)
-    // Envío de 0.1 ETH fijo desde la EOA
+    const messageText =
+      typeof message === 'string' ? message : JSON.stringify(message);
+
     const eoaWallet = await this.walletService.userConnectWithEoa(tokenId);
+
+    if (eoaWallet.eoaAccount.address.toLowerCase() === recipient.toLowerCase()) {
+      throw new Error('El autor no puede enviarse ETH a sí mismo');
+    }
+
     this.logger.log(
-      `💸 Sending ${FIXED_AMOUNT_ETH} ETH from EOA ${eoaWallet.eoaAccount.address} to ${body.to}`,
+      `💸 Sending ${FIXED_AMOUNT_ETH} ETH from ${eoaWallet.eoaAccount.address} to ${recipient}`,
     );
 
     const receipt = await this.operationSenderService.sendEOAOperations(eoaWallet, [
-      { to: body.to as `0x${string}`, data: '0x', value: FIXED_VALUE },
+      { to: recipient as `0x${string}`, data: '0x', value: FIXED_VALUE },
     ]);
-
-    this.logger.log(`📩 Transaction receipt: ${JSON.stringify(receipt)}`);
-
-    // Firma (soulWallet)
-
-    const messageText =
-      typeof message === 'object' ? JSON.stringify(message) : String(message);
 
     const signature = await eoaWallet.walletClient.signMessage({
       account: eoaWallet.eoaAccount,
@@ -70,9 +74,9 @@ export class MessageSignerService {
       signature,
       receipt,
       sender: eoaWallet.eoaAccount.address,
+      recipient,
     };
   }
-
   /**
    * Verifies that a signature was produced by the given address over the given message.
    * Uses ECDSA recovery — valid for EOA-backed SmartAccounts.
