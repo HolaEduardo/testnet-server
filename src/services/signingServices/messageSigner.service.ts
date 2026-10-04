@@ -41,6 +41,8 @@ export class MessageSignerService {
     body: { to: string },
   ): Promise<{ signature: string; receipt: any; address: string; sender: string }> {
 
+    console.log('message', message);
+
     // Firma (SmartAccount)
     const userWallet = await this.walletService.userConnectWithToken(tokenId);
     this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`);
