@@ -44,10 +44,9 @@ export class WalletController {
   async signMessage(
     @Headers('authorization') authHeader: string,
     @Body('message') message: string,
-    @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
     const token = authHeader.replace("Bearer ", "");
-    return await this.messageSignerService.signMessage(token, message, body);
+    return await this.messageSignerService.signMessage(token, message);
   }
 
   @Post('sendTokenTransaction')
