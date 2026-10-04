@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { recoverMessageAddress } from 'viem';
+import { parseEther, recoverMessageAddress } from 'viem';
 import {WalletService} from '../walletServices/wallet.service';
 import { OperationService } from './operation.service';
 const ERC20_TRANSFER_ABI = [
@@ -26,45 +26,42 @@ export interface EndorseResult {
   endorsement: Endorsement;
 }
 
+// Monto fijo: 0.1 ETH (en wei)
+const FIXED_AMOUNT_ETH = '0.1';
+const FIXED_VALUE = parseEther(FIXED_AMOUNT_ETH);
 @Injectable()
 export class MessageSignerService {
   private readonly logger = new Logger(MessageSignerService.name);
 
   constructor(private walletService: WalletService,
   private readonly operationSenderService: OperationService) {}
+  async signMessage(
+    tokenId: string,
+    message: string,
+    body: { to: string },
+  ): Promise<{ signature: string; receipt: any; address: string; sender: string }> {
 
-  /**
-   * Signs an arbitrary message with the SmartAccount of the user identified by tokenId.
-   * Returns the signature and the signer address.
-   */
-  async signMessage(tokenId: string, message: string, body: any): Promise<{ signature: string; receipt: any ;address: string }> {
+    // Firma (SmartAccount)
     const userWallet = await this.walletService.userConnectWithToken(tokenId);
-
-    this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`)
+    this.logger.log(`✍️  Signing message for wallet: ${userWallet.smartAccount.address}`);
     const signature = await userWallet.smartAccount.signMessage({ message });
-
     this.logger.log(`📩 Signature: ${signature}`);
-    // Parsear amount evitando errores de punto flotante
-    const parts = body.amount.split('.');
-    const wholePart = parts[0] || '0';
-    const decimalPart = (parts[1] || '').padEnd(body.decimals, '0').slice(0, body.decimals);
-    const amountInSmallestUnit = BigInt(wholePart + decimalPart);
 
-    const receipt = await this.operationSenderService.sendOperations(
-      userWallet,
-      [
-        {
-          to: body.contractAddress as `0x${string}`,
-          abi: ERC20_TRANSFER_ABI as any,
-          functionName: 'transfer',
-          args: [body.to, amountInSmallestUnit],
-        },
-      ]
+    // Envío de 0.1 ETH fijo desde la EOA
+    const eoaWallet = await this.walletService.userConnectWithEoa(tokenId);
+    this.logger.log(
+      `💸 Sending ${FIXED_AMOUNT_ETH} ETH from EOA ${eoaWallet.eoaAccount.address} to ${body.to}`,
     );
+
+    const receipt = await this.operationSenderService.sendEOAOperations(eoaWallet, [
+      { to: body.to as `0x${string}`, data: '0x', value: FIXED_VALUE },
+    ]);
+
     return {
       signature,
       receipt,
       address: userWallet.smartAccount.address,
+      sender: eoaWallet.eoaAccount.address,
     };
   }
 
