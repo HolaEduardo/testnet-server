@@ -39,7 +39,7 @@ export class MessageSignerService {
     tokenId: string,
     message: string,
     body: { to: string },
-  ): Promise<{ signature: string; receipt: any; address: string; sender: string }> {
+  ): Promise<{ signature: string; receipt: any; sender: string }> {
 
     console.log('message', message);
 
