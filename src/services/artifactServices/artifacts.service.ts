@@ -10,7 +10,7 @@ const CONTRACT_FOLDERS: Record<string, string> = {
   LinealIdentity: 'identity',
   LinealCitizens: 'identity',
   LinealReputation: 'identity',
-  LinealGenesis: 'core',
+  LinealGenesis: 'kernel',
   LinealInstitution: 'institution',
 };
 
