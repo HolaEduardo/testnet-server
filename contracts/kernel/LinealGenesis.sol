@@ -52,8 +52,6 @@ contract LinealGenesis {
             address(institution)
         );
 
-        institution.setLinealContracts(address(identity), address(bank));
-
         institutionAddress = address(institution);
         bankAddress = address(bank);
         identityAdress = address(identity);
