@@ -67,6 +67,5 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "patch-package": "^8.0.1"
-  },
-  "type": "module"
+  }
 }
