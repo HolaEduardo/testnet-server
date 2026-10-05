@@ -32,11 +32,6 @@
           "internalType": "bytes32",
           "name": "fromAccount",
           "type": "bytes32"
-        },
-        {
-          "internalType": "address",
-          "name": "tokenAddress",
-          "type": "address"
         }
       ],
       "stateMutability": "view",
@@ -49,5 +44,5 @@
   "deployedLinkReferences": {},
   "immutableReferences": {},
   "inputSourceName": "project/contracts/economy/banks/LinealQorumBank.sol",
-  "buildInfoId": "solc-0_8_30-9b98832c36fcfabdfcd88b238e2385daa2d5368b"
+  "buildInfoId": "solc-0_8_30-7a923828c6761e596c0275d9f5e50fd898d248f1"
 }

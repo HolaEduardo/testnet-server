@@ -15,6 +15,7 @@ contract LinealGenesis {
 
     constructor(
         string memory _institutionName,
+        string memory _institutionDescription,
         string memory _coinName,
         string memory _coinSymbol,
         address[] memory _machines,
@@ -29,11 +30,12 @@ contract LinealGenesis {
 
         LinealInstitution institution = new LinealInstitution(
             _institutionName,
+            _institutionDescription,
             _machines,
-            _requiredMachines,
             _institutions,
-            _requiredInstitutions,
             _humans,
+            _requiredMachines,
+            _requiredInstitutions,
             _requiredHumans,
             _recoveryQuorum
         );
