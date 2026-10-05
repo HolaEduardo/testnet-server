@@ -40,6 +40,7 @@ export class DeploymentService {
             chainId: wallet.chain.id,
             contractAddress: coinReceipt.contractAddress,
             deployedAt: new Date().toISOString(),
+            deployer: wallet.eoaAccount.address
         };
 
         this.logger.log('Sistema económico desplegado:');
