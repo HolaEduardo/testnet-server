@@ -11,21 +11,17 @@ contract LinealGenesis {
     address public institutionAddress;
     address public bankAddress;
     address public identityAdress;
-    address public tokenAddress;
 
     constructor(
         string memory _institutionName,
         string memory _institutionDescription,
-        string memory _coinName,
-        string memory _coinSymbol,
         address[] memory _machines,
-        uint256 _requiredMachines,
         address[] memory _institutions,
-        uint256 _requiredInstitutions,
         address[] memory _humans,
+        uint256 _requiredMachines,
+        uint256 _requiredInstitutions,
         uint256 _requiredHumans,
-        uint256 _recoveryQuorum,
-        address _stableCoinAddress
+        uint256 _recoveryQuorum
     )  {
 
         LinealInstitution institution = new LinealInstitution(
@@ -41,7 +37,7 @@ contract LinealGenesis {
         );
 
         LinealCitizens identity = new LinealCitizens(
-            "Lineal Citizen's", 
+            "Lineal Citizen's",
             "LC",
             _machines,
             _institutions,
@@ -56,17 +52,11 @@ contract LinealGenesis {
             address(institution)
         );
 
-        LinealToken token = new LinealToken(
-            _coinName,
-            _coinSymbol
-        );
-
-        institution.setLinealContracts(address(identity), address(token), address(bank), _stableCoinAddress);
+        institution.setLinealContracts(address(identity), address(bank));
 
         institutionAddress = address(institution);
         bankAddress = address(bank);
         identityAdress = address(identity);
-        tokenAddress = address(token);
     }
 
     /**
@@ -91,21 +81,13 @@ contract LinealGenesis {
     }
 
     /**
-     * @notice Devuelve la dirección del Token (LinealToken) creado en el Genesis.
-     */
-    function getTokenAddress() external view returns (address) {
-        return tokenAddress;
-    }
-
-    /**
      * @notice Devuelve las cuatro direcciones del despliegue en un solo llamado.
      */
     function getAllAddresses() external view returns (
         address _institution,
         address _bank,
-        address _identity,
-        address _token
+        address _identity
     ) {
-        return (institutionAddress, bankAddress, tokenAddress, identityAdress);
+        return (institutionAddress, bankAddress, identityAdress);
     }
 }

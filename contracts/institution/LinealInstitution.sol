@@ -88,14 +88,12 @@ contract LinealInstitution is LinealQorum {
         emit BankLinked(institutionBank);
     }
 
-    function setLinealContracts(address _linealIdentity, address _linealToken, address _institutionBank, address _stableCoinAddress)
+    function setLinealContracts(address _linealIdentity, address _institutionBank)
     external onlyServers {
         if (address(linealIdentity) != address(0)) revert IdentityAlreadyLinked();
         if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
         linealIdentity = _linealIdentity;
-        linealCoin = _linealToken;
         institutionBank = _institutionBank;
-        stableCoin = _stableCoinAddress;   // ← faltaba
         emit IdentityLinked(_linealIdentity);
         emit BankLinked(_institutionBank);
     }
