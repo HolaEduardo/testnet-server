@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "../../governance/LinealQorum.sol";
-import "../bank/LinealQorumBank.sol";
+import "../economy/bank/LinealQorumBank.sol";
 
 /**
  * @title LinealInstitution
@@ -21,22 +21,33 @@ contract LinealInstitution is LinealQorum {
     // accountId => está activa
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
+    uint256 public totalSigners;
 
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
     event BankLinked(address indexed bankAddress);
 
     constructor(
-        string memory _name,
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
-        // Regla Bizantina Arquitectónica: 
-        // Mínimo de 11 firmas para representar 2 capas de servidores y la capa humana.
-        require(_signers.length >= 11, "Institution: Minimum 11 signers required for distributed consensus");
-        
+    string memory _name,
+    address[] memory _machines,
+    uint256 _requiredMachines,
+    address[] memory _institutions,
+    uint256 _requiredInstitutions,
+    address[] memory _humans,
+    uint256 _requiredHumans,
+    uint256 _recoveryQuorum,
+    address _zkVerifier
+    ) LinealQorum(
+    _machines,
+    _requiredMachines,
+    _institutions,
+    _requiredInstitutions,
+    _humans,
+    _requiredHumans,
+    _recoveryQuorum
+    )  {
+        totalSigners = _machines.length + _institutions.length + _humans.length;
+        require(totalSigners >= 11, "Institution: Minimum 11 signers required for distributed consensus");
         institutionName = _name;
     }
 

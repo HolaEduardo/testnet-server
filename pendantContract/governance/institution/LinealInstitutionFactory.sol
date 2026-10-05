@@ -25,18 +25,26 @@ contract LinealInstitutionFactory {
      */
     function createInstitution(
         string memory _name,
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
+        address[] memory _machines,
+        uint256 _requiredMachines,
+        address[] memory _institutions,
+        uint256 _requiredInstitutions,
+        address[] memory _humans,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum,
         address _zkVerifier
     ) external returns (address) {
         
         // Desplegar el Smart Contract de la Institución
         LinealInstitution newInstitution = new LinealInstitution(
             _name,
-            _signers,
-            _required,
-            _guardian,
+            _machines,
+            _requiredMachines,
+            _institutions,
+            _requiredInstitutions,
+            _humans,
+            _requiredHumans,
+            _recoveryQuorum,
             _zkVerifier
         );
 
