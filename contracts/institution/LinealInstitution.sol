@@ -22,7 +22,7 @@ interface ILinealIdentityMinter {
 contract LinealInstitution is LinealQorum {
 
     string public institutionName;
-    address public linealCitizens;
+    address public linealIdentity;
     address public linealCoin;
     address public institutionBank;
     address public stableCoin;
@@ -31,7 +31,13 @@ contract LinealInstitution is LinealQorum {
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
     uint256 public constant IDENTITY_FEE = 5_000_000; // 5 USDC (6 decimales)
+    string public description;
 
+    // Directiva = los humans definidos al desplegar
+    address[] private _directiva;
+    mapping(address => bool) public isDirectiva;
+
+    event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
     event BankLinked(address indexed bankAddress);
@@ -49,11 +55,12 @@ contract LinealInstitution is LinealQorum {
 
     constructor(
         string memory _institutionName,
+        string memory _description,
         address[] memory _machines,
-        uint256 _requiredMachines,
         address[] memory _institutions,
-        uint256 _requiredInstitutions,
         address[] memory _humans,
+        uint256 _requiredMachines,
+        uint256 _requiredInstitutions,
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
     ) LinealQorum(
@@ -66,18 +73,30 @@ contract LinealInstitution is LinealQorum {
     _recoveryQuorum
     ) {
         institutionName = _institutionName;
+        description = _description;
+
+        // La directiva son los humans definidos
+        for (uint256 i; i < _humans.length; i++) {
+            address h = _humans[i];
+            if (h != address(0) && !isDirectiva[h]) {
+                isDirectiva[h] = true;
+                _directiva.push(h);
+            }
+        }
+
+        institutionBank = address(new LinealQorumBank(address(this)));
+        emit BankLinked(institutionBank);
     }
 
-    function setLinealContracts(address _linealCitizens, address _linealToken, address _institutionBank, address
-        _stableCoinAddress)
+    function setLinealContracts(address _linealIdentity, address _linealToken, address _institutionBank, address _stableCoinAddress)
     external onlyServers {
-        if (address(linealCitizens) != address(0)) revert IdentityAlreadyLinked();
-        if (_linealCitizens == address(0)) revert InvalidIdentityAddress();
-        linealCitizens = _linealCitizens;
+        if (address(linealIdentity) != address(0)) revert IdentityAlreadyLinked();
+        if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
+        linealIdentity = _linealIdentity;
         linealCoin = _linealToken;
         institutionBank = _institutionBank;
         stableCoin = _stableCoinAddress;   // ← faltaba
-        emit IdentityLinked(_linealCitizens);
+        emit IdentityLinked(_linealIdentity);
         emit BankLinked(_institutionBank);
     }
 
@@ -85,37 +104,65 @@ contract LinealInstitution is LinealQorum {
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.
      */
-    function createSubAccount(string calldata accountName) external onlyServers {
+    function createSubAccount(string calldata accountName) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
+
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
-        if (confirm(txHash, "createSubAccount")) {
-            LinealQorumBank(address(institutionBank)).createSubAccount(accountName);
-        }
+        if (!confirm(txHash, "createSubAccount")) return;
+
+        bytes32 id = LinealQorumBank(institutionBank).createSubAccount(accountName);
+        activeSubAccounts[id] = true;
+        subAccountIds.push(id);
+        emit SubAccountCreated(id, accountName);
     }
 
-    /**
-     * @notice Mueve fondos entre dos subcuentas de esta Institución dentro de su Banco vinculado.
-     * Requiere quorum de signers. No mueve tokens fuera del banco, solo contabilidad interna.
-     */
     function moveFundsToSubAccount(
         bytes32 fromAccount,
         bytes32 toAccount,
-        address tokenAddress,
         uint256 amount
     ) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
         if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
         if (!activeSubAccounts[toAccount]) revert InvalidSubAccount();
 
         bytes32 txHash = _computeActionHash(
             "moveFundsToSubAccount",
-            abi.encode(fromAccount, toAccount, tokenAddress, amount)
+            abi.encode(fromAccount, toAccount, amount)
         );
-        if (confirm(txHash, "moveFundsToSubAccount")) {
-            LinealQorumBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
-            emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
-        }
+        if (!confirm(txHash, "moveFundsToSubAccount")) return;
 
-        LinealQorumBank(address(institutionBank)).internalTransfer(fromAccount, toAccount, tokenAddress, amount);
+        LinealQorumBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
         emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
+    }
+
+    function releaseFromBank(
+        bytes32 accountId,
+        address payable to,
+        uint256 amount,
+        bytes32 reason
+    ) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
+        if (!activeSubAccounts[accountId]) revert InvalidSubAccount();
+
+        bytes32 txHash = _computeActionHash(
+            "releaseFromBank",
+            abi.encode(accountId, to, amount, reason)
+        );
+        if (!confirm(txHash, "releaseFromBank")) return;
+
+        LinealQorumBank(institutionBank).release(accountId, to, amount, reason);
+    }
+
+    function getDirectiva() external view returns (address[] memory) {
+        return _directiva;
+    }
+
+    function setDescription(string calldata newDescription) external onlyQorum {
+        bytes32 txHash = _computeActionHash("setDescription", abi.encode(newDescription));
+        if (!confirm(txHash, "setDescription")) return;
+
+        description = newDescription;
+        emit DescriptionUpdated(newDescription);
     }
 
     /**
