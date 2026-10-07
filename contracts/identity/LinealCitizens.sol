@@ -2,15 +2,15 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Base64.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "../governance/LinealQorum.sol";
 
 /**
  * @title LinealCitizens - NeoQuor
  * @notice Identidad soulbound. Cada emisión paga 5 QRM a la wallet que recibe el perfil.
  */
-contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
+contract LinealCitizens is ERC721, Ownable, ReentrancyGuard {
 
     uint256 public constant MINT_REWARD = 5 ether; // 5 QRM por emisión
 
@@ -49,27 +49,14 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
     error InsufficientContractBalance();
     error RewardTransferFailed();
 
+    /// @param _owner Dueño del contrato (p. ej. la dirección de la Institución).
     constructor(
         string memory _identityCardName,
         string memory _identityCardSymbol,
-        address[] memory _machines,
-        address[] memory _institutions,
-        address[] memory _humans,
-        uint256 _requiredInstitutions,
-        uint256 _requiredMachines,
-        uint256 _requiredHumans,
-        uint256 _recoveryQuorum
-    )
-    LinealQorum(
-    _machines,
-    _requiredMachines,
-    _institutions,
-    _requiredInstitutions,
-    _humans,
-    _requiredHumans,
-    _recoveryQuorum
+        address _owner
     )
     ERC721(_identityCardName, _identityCardSymbol)
+    Ownable(_owner)
     {}
 
     /// @notice Depositar QRM para fondear las recompensas.
@@ -82,7 +69,7 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
     }
 
     /**
-     * @notice Mintea un perfil (quórum de servers) y paga 5 QRM a `wallet`.
+     * @notice Mintea un perfil (solo owner) y paga 5 QRM a `wallet`.
      * @param wallet    Wallet que recibe el perfil y la recompensa.
      * @param _name     Username (máx. 32 bytes).
      * @param _imageURI URL completa al SVG.
@@ -91,7 +78,7 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         address wallet,
         string calldata _name,
         string calldata _imageURI
-    ) external nonReentrant onlyServers {
+    ) external onlyOwner nonReentrant {
         if (wallet == address(0)) revert InvalidWallet();
         if (walletToToken[wallet] != 0) revert ProfileAlreadyExists();
 
@@ -101,14 +88,7 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         if (usernameTaken[_name]) revert UsernameTaken();
         if (bytes(_imageURI).length == 0) revert EmptyImageURI();
 
-        // Falla desde la primera confirmación si la bóveda no cubre la recompensa
         if (address(this).balance < MINT_REWARD) revert InsufficientContractBalance();
-
-        bytes32 txHash = _computeActionHash(
-            "mintProfile",
-            abi.encode(wallet, _name, _imageURI)
-        );
-        if (!confirmServers(txHash, "mintProfile")) return;
 
         // ── EFFECTS ──
         tokenCounter++;
@@ -132,13 +112,10 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
         emit MintRewardPaid(wallet, MINT_REWARD);
     }
 
-    /// @notice Actualiza la imagen de un perfil existente (quórum de servers).
-    function setImageURI(address wallet, string calldata _newImageURI) external onlyServers {
+    /// @notice Actualiza la imagen de un perfil existente (solo owner).
+    function setImageURI(address wallet, string calldata _newImageURI) external onlyOwner {
         if (walletToToken[wallet] == 0) revert ProfileDoesNotExist();
         if (bytes(_newImageURI).length == 0) revert EmptyImageURI();
-
-        bytes32 txHash = _computeActionHash("setImageURI", abi.encode(wallet, _newImageURI));
-        if (!confirmServers(txHash, "setImageURI")) return;
 
         profiles[wallet].imageURI = _newImageURI;
         emit ImageURIUpdated(wallet, _newImageURI);
@@ -187,7 +164,7 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
             bytes(
                 string.concat(
                     '{"name":"', p.username, '",',
-                    '"description":"Lineal Identity - perfil soulbound no transferible.",',
+                    '"description":"Lineal Citizens - Identidad Onchain.",',
                     '"image":"', p.imageURI, '",',
                     '"attributes":[{"trait_type":"Institution"}]',
                     '}'
