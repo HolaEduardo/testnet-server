@@ -2,7 +2,8 @@
 
 pragma solidity >=0.8.2 <0.9.0;
 
-import {LinealQorum} from "./core/LinealQorum.sol";
+
+import "./governance/LinealQorum.sol";
 /**
  * @title LinealSecureStorage
  * @dev A simple contract that use LinealQorum to store and retrieve a number securely.
@@ -32,9 +33,9 @@ contract LinealSecureStorage is LinealQorum {
      * @dev Store value in variable
      * @param num value to store
      */
-    function store(uint256 num) public onlyMachines {
+    function store(uint256 num) public onlyServers {
         bytes32 txHash = _computeActionHash("store", abi.encode(num));
-        if (!confirmMachines(txHash, "store")) return;
+        if (!confirmServers(txHash, "store")) return;
         number = num;
     }
 
@@ -42,9 +43,9 @@ contract LinealSecureStorage is LinealQorum {
      * @dev Return value
      * @return value of 'number'
      */
-    function retrieve() public onlyMachines returns (uint256){
+    function retrieve() public onlyServers returns (uint256){
         bytes32 txHash = _computeActionHash("retrieve", "");
-        if (!confirmMachines(txHash, "retrieve")) return 0;
+        if (!confirmServers(txHash, "retrieve")) return 0;
         return number;
     }
 }

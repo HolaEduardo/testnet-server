@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import {LinealQorum} from "./LinealQorum.sol";
+import {LinealQorum} from "../governance/LinealQorum.sol";
 
 contract LinealDeployer is LinealQorum {
 
@@ -29,7 +29,7 @@ contract LinealDeployer is LinealQorum {
     function deploy(
         bytes memory bytecode,
         bytes32 salt
-    ) external onlyMachines returns (address addr) {
+    ) external onlyServers returns (address addr) {
 
         bytes32 txHash = keccak256(abi.encode(
             keccak256(bytes("deploy")),   // actionType hasheado
@@ -40,7 +40,7 @@ contract LinealDeployer is LinealQorum {
             actionNonce["deploy"]         // anti-replay nonce
         ));
 
-        if (confirm(txHash, "deploy")) {
+        if (confirmServers(txHash, "deploy")) {
             assembly {
                 addr := create2(0, add(bytecode, 0x20), mload(bytecode), salt)
                 if iszero(extcodesize(addr)) {

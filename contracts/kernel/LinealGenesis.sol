@@ -1,18 +1,29 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import {LinealCitizens} from "../identity/LinealCitizens.sol";
-import {LinealToken} from "../economy/token/LinealToken.sol";
 import {LinealInstitution} from "../institution/LinealInstitution.sol";
-import {LinealQorumBank} from "../economy/banks/LinealQorumBank.sol";
 
 contract LinealGenesis {
 
-    address public institutionAddress;
-    address public bankAddress;
-    address public identityAdress;
+    struct Deployment {
+        address institution;
+        address bank;
+        uint256 deployedAt;
+    }
 
-    constructor(
+    Deployment[] private _deployments;
+
+    event InstitutionDeployed(
+        uint256 indexed id,
+        address indexed institution,
+        address bank
+    );
+
+    error EmptyName();
+
+    function deploy(
+        address _tokenAddress,
+        uint256 _bps,
         string memory _institutionName,
         string memory _institutionDescription,
         address[] memory _machines,
@@ -22,9 +33,12 @@ contract LinealGenesis {
         uint256 _requiredInstitutions,
         uint256 _requiredHumans,
         uint256 _recoveryQuorum
-    )  {
+    ) external returns (address institutionAddr, address bankAddr) {
+        if (bytes(_institutionName).length == 0) revert EmptyName();
 
         LinealInstitution institution = new LinealInstitution(
+            _tokenAddress,
+            _bps,
             _institutionName,
             _institutionDescription,
             _machines,
@@ -36,56 +50,34 @@ contract LinealGenesis {
             _recoveryQuorum
         );
 
-        LinealCitizens identity = new LinealCitizens(
-            "Lineal Citizen's",
-            "LC",
-            _machines,
-            _institutions,
-            _humans,
-            _requiredMachines,
-            _requiredInstitutions,
-            _requiredHumans,
-            _recoveryQuorum
-        );
+        institutionAddr = address(institution);
+        bankAddr = institution.institutionBank();
 
-        LinealQorumBank bank = new LinealQorumBank(
-            address(institution)
-        );
+        _deployments.push(Deployment({
+            institution: institutionAddr,
+            bank: bankAddr,
+            deployedAt: block.timestamp
+        }));
 
-        institutionAddress = address(institution);
-        bankAddress = address(bank);
-        identityAdress = address(identity);
+        emit InstitutionDeployed(_deployments.length - 1, institutionAddr, bankAddr);
     }
 
-    /**
-     * @notice Devuelve la dirección de la Institución creada en el Genesis.
-     */
-    function getInstitutionAddress() external view returns (address) {
-        return institutionAddress;
+    /// @notice Lista paginada para no exceder el límite de gas/respuesta del RPC.
+    function getDeployments(uint256 offset, uint256 limit) external view returns (Deployment[] memory page) {
+        uint256 total = _deployments.length;
+        if (offset >= total) return new Deployment[](0);
+        uint256 end = offset + limit > total ? total : offset + limit;
+        page = new Deployment[](end - offset);
+        for (uint256 i = offset; i < end; i++) {
+            page[i - offset] = _deployments[i];
+        }
     }
 
-    /**
-     * @notice Devuelve la dirección del Banco vinculado a la Institución.
-     */
-    function getBankAddress() external view returns (address) {
-        return bankAddress;
-    }
-
-    /**
-     * @notice Devuelve la dirección del contrato de Identidad (LinealCitizens).
-     */
-    function getIdentityAddress() external view returns (address) {
-        return identityAdress;
-    }
-
-    /**
-     * @notice Devuelve las cuatro direcciones del despliegue en un solo llamado.
-     */
-    function getAllAddresses() external view returns (
-        address _institution,
-        address _bank,
-        address _identity
-    ) {
-        return (institutionAddress, bankAddress, identityAdress);
+    /// @notice Lista completa de instituciones desplegadas.
+    function getInstitutions() external view returns (address[] memory list) {
+        list = new address[](_deployments.length);
+        for (uint256 i = 0; i < list.length; i++) {
+            list[i] = _deployments[i].institution;
+        }
     }
 }

@@ -1,6 +1,6 @@
 {
   "_format": "hh3-artifact-1",
-  "contractName": "ILinealIdentityMinter",
+  "contractName": "ILinealCitizens",
   "sourceName": "contracts/institution/LinealInstitution.sol",
   "abi": [
     {
@@ -25,6 +25,37 @@
       "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "wallet",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "newImageURI",
+          "type": "string"
+        }
+      ],
+      "name": "setImageURI",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
     }
   ],
   "bytecode": "0x",
@@ -33,5 +64,5 @@
   "deployedLinkReferences": {},
   "immutableReferences": {},
   "inputSourceName": "project/contracts/institution/LinealInstitution.sol",
-  "buildInfoId": "solc-0_8_30-cbacdc8f77c1386896aa9f3c7e69c8bcc5bac5f9"
+  "buildInfoId": "solc-0_8_30-ec8024365203e1c4f189673e66d0e69f30d5b0d3"
 }
