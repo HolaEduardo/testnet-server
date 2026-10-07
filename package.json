@@ -58,6 +58,7 @@
     "testEnvironment": "node"
   },
   "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
     "@types/express": "^5.0.6",
     "axios": "^1.13.5"
   }
