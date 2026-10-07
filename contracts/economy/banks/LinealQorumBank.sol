@@ -1,152 +1,289 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "../governance/LinealQorum.sol";
+import "../economy/banks/LinealQorumBank.sol";
+import "../economy/token/LinealToken.sol";
+import "../institution/LinealTender.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+/// @notice Interfaz mínima de LinealCitizens (no embebe su bytecode).
+interface ILinealCitizens {
+    function owner() external view returns (address);
+    function mintProfile(address wallet, string calldata username, string calldata imageURI) external;
+    function setImageURI(address wallet, string calldata newImageURI) external;
+}
 
 /**
- * @title LinealQorumBank
- * @author NeoQuor - Lineal Qorum Protocol
- * @notice Custodia de ETH por subcuentas para una Institución.
+ * @title LinealInstitution - NeoQuor
+ * @notice Contrato estándar que representa a una Institución/Corporación en el ecosistema.
  */
-contract LinealQorumBank is Ownable, ReentrancyGuard {
-    // Institución dueña de este banco
-    address public immutable institutionAddress;
+contract LinealInstitution is LinealQorum {
 
-    // accountId => balance en wei
-    mapping(bytes32 => uint256) public accountBalances;
-
+    string public institutionName;
+    address public linealIdentity;
+    address public linealCoin;
+    address public institutionBank;
+    address public institutionTender;
+    address public stableCoin;
+    address public identityContract_;
+    uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
+    uint256 public constant IDENTITY_FEE = 5_000_000; // 5 USDC (6 decimales)
+    string public description;
 
-    address public transactionManager;
+    // Directiva = los humans definidos al desplegar
+    address[] private _directiva;
+    mapping(address => bool) public isDirectiva;
 
-    event EthDeposited(bytes32 indexed accountId, address indexed depositor, uint256 amount);
-    event EthReleased(bytes32 indexed accountId, address caller, address indexed to, uint256 amount, bytes32 reason);
-    event InternalTransfer(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
+    event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
-    event TransactionManagerSet(address indexed manager);
+    event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
+    event BankLinked(address indexed bankAddress);
+    event TendersLinked(address indexed tendersAddress);
+    event IdentityLinked(address indexed identityAddress);
+    event ProfileIssued(address indexed wallet, string username, string imageURI);
+    event ProfileImageUpdated(address indexed wallet, string newImageURI);
+    event TenderIssued(uint256 indexed tokenId, string title, string documentURL);
+    event PaymentProcessed(address indexed wallet, uint256 amount);
 
+    error IdentityAlreadyLinked();
+    error InvalidIdentityAddress();
+    error IdentityOwnerMismatch();
+    error IdentityNotLinked();
+    error MintFailed();
+    error PaymentFailed();
+    error BankNotLinked();
+    error TendersNotLinked();
     error InvalidSubAccount();
-    error Bank_Unauthorized();
-    error Bank_InvalidAccount();
-    error Bank_InvalidAddress();
-    error Bank_ZeroAmount();
-    error Bank_InsufficientBalance();
-    error Bank_TransferFailed();
-    error Bank_TransactionNotExecuted();
 
-    constructor(address _institutionAddress) Ownable(_institutionAddress) {
-        if (_institutionAddress == address(0)) revert Bank_InvalidAddress();
-        institutionAddress = _institutionAddress;
-    }
+    constructor(
+        address _tokenAddress,
+        uint256 _bps,
+        string memory _institutionName,
+        string memory _description,
+        address[] memory _machines,
+        address[] memory _institutions,
+        address[] memory _humans,
+        uint256 _requiredMachines,
+        uint256 _requiredInstitutions,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum
+    ) LinealQorum(
+        _machines,
+        _requiredMachines,
+        _institutions,
+        _requiredInstitutions,
+        _humans,
+        _requiredHumans,
+        _recoveryQuorum
+    ) {
+        institutionName = _institutionName;
+        description = _description;
+        linealCoin = _tokenAddress;
+        // La directiva son los humans definidos
+        for (uint256 i; i < _humans.length; i++) {
+            address h = _humans[i];
+            if (h != address(0) && !isDirectiva[h]) {
+                isDirectiva[h] = true;
+                _directiva.push(h);
+            }
+        }
 
-    function createSubAccount(string calldata accountName) external onlyOwner returns (bytes32 accountId) {
-        accountId = keccak256(
-            abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
+        // Banco: esta Institución es su owner. _bps = fee de rewards por transferencia interna.
+        LinealQorumBank bank = new LinealQorumBank(address(this), _tokenAddress, _bps);
+        institutionBank = address(bank);
+
+        // La subcuenta "Rewards" la crea el banco en su constructor: se registra aquí también.
+        bytes32 rewardsId = bank.rewardsAccountId();
+        activeSubAccounts[rewardsId] = true;
+        subAccountIds.push(rewardsId);
+
+        emit BankLinked(institutionBank);
+
+        // Licitaciones (NFT): esta Institución es su owner
+        institutionTender = address(
+            new LinealTender(
+                string.concat(_institutionName, " Tenders"),
+                "TENDER",
+                address(this)
+            )
         );
-        require(!activeSubAccounts[accountId], "Account ID collision");
-        activeSubAccounts[accountId] = true;
-        subAccountIds.push(accountId);
-        emit SubAccountCreated(accountId, accountName);
+        emit TendersLinked(institutionTender);
     }
 
-    function setTransactionManager(address _manager) external onlyOwner {
-        if (_manager == address(0)) revert Bank_InvalidAddress();
-        transactionManager = _manager;
-        emit TransactionManagerSet(_manager);
+    // ───────────── Vinculación de identidad (desplegada aparte) ─────────────
+
+    /**
+     * @notice Vincula el contrato LinealCitizens desplegado aparte. Requiere quórum de servers.
+     *         Solo se puede vincular una vez, y esta Institución debe ser su owner.
+     */
+    function setLinealIdentity(address _linealIdentity) external onlyServers {
+        if (linealIdentity != address(0)) revert IdentityAlreadyLinked();
+        if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
+        if (ILinealCitizens(_linealIdentity).owner() != address(this)) revert IdentityOwnerMismatch();
+        linealIdentity = _linealIdentity;
+        emit IdentityLinked(_linealIdentity);
     }
 
     /**
-     * @notice Deposita ETH (msg.value) en una subcuenta del banco.
+     * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
+     * @param accountName Nombre de la subcuenta.
      */
-    function deposit(bytes32 accountId) external payable {
-        if (!activeSubAccounts[accountId]) revert InvalidSubAccount();
-        if (msg.value == 0) revert Bank_ZeroAmount();
+    function createSubAccount(string calldata accountName) external onlyServers {
+        if (institutionBank == address(0)) revert BankNotLinked();
 
-        accountBalances[accountId] += msg.value;
-        emit EthDeposited(accountId, msg.sender, msg.value);
+        bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
+        if (!confirmServers(txHash, "createSubAccount")) return;
+
+        bytes32 id = LinealQorumBank(institutionBank).createSubAccount(accountName);
+        activeSubAccounts[id] = true;
+        subAccountIds.push(id);
+        emit SubAccountCreated(id, accountName);
     }
 
-    /**
-     * @notice Libera ETH de una subcuenta hacia el exterior.
-     * El quórum ya se valida en LinealInstitution.releaseFromBank.
-     */
-    function release(
+    function moveFundsToSubAccount(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        uint256 amount
+    ) external onlyServers {
+        if (institutionBank == address(0)) revert BankNotLinked();
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (!activeSubAccounts[toAccount]) revert InvalidSubAccount();
+
+        bytes32 txHash = _computeActionHash(
+            "moveFundsToSubAccount",
+            abi.encode(fromAccount, toAccount, amount)
+        );
+        if (!confirmServers(txHash, "moveFundsToSubAccount")) return;
+
+        LinealQorumBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
+        emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
+    }
+
+    function releaseFromBank(
         bytes32 accountId,
         address payable to,
         uint256 amount,
         bytes32 reason
-    ) external onlyOwner nonReentrant {
+    ) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
         if (!activeSubAccounts[accountId]) revert InvalidSubAccount();
-        if (to == address(0)) revert Bank_InvalidAddress();
-        if (amount == 0) revert Bank_ZeroAmount();
-        if (accountBalances[accountId] < amount) revert Bank_InsufficientBalance();
 
-        accountBalances[accountId] -= amount;
+        bytes32 txHash = _computeActionHash(
+            "releaseFromBank",
+            abi.encode(accountId, to, amount, reason)
+        );
+        if (!confirm(txHash, "releaseFromBank")) return;
 
-        (bool ok, ) = to.call{value: amount}("");
-        if (!ok) revert Bank_TransferFailed();
-
-        emit EthReleased(accountId, msg.sender, to, amount, reason);
+        LinealQorumBank(institutionBank).release(accountId, to, amount, reason);
     }
 
-    /**
-     * @notice Mueve ETH entre dos subcuentas del mismo banco.
-     */
-    function internalTransfer(
-        bytes32 fromAccount,
-        bytes32 toAccount,
+    // ───────────── Licitaciones (LinealTenders) ─────────────
+
+    function mintTender(
+        string calldata title,
+        string calldata tenderDescription,
+        string calldata imageURI,
+        string calldata documentURL,
         uint256 amount
-    ) external onlyOwner {
-        if (!activeSubAccounts[fromAccount] || !activeSubAccounts[toAccount]) revert InvalidSubAccount();
-        require(fromAccount != toAccount, "ReserveBank: same account");
-        if (amount == 0) revert Bank_ZeroAmount();
-        if (accountBalances[fromAccount] < amount) revert Bank_InsufficientBalance();
+    ) external onlyServers {
+        if (institutionTender == address(0)) revert TendersNotLinked();
 
-        accountBalances[fromAccount] -= amount;
-        accountBalances[toAccount] += amount;
+        bytes32 txHash = _computeActionHash(
+            "mintTender",
+            abi.encode(title, tenderDescription, imageURI, documentURL)
+        );
 
-        emit InternalTransfer(fromAccount, toAccount, amount);
+        if (!confirmServers(txHash, "mintTender")) return;
+
+        uint256 tokenId = LinealTender(institutionTender).mintTender(
+            title,
+            tenderDescription,
+            imageURI,
+            documentURL,
+            amount
+        );
+
+        emit TenderIssued(tokenId, title, documentURL);
+    }
+    // ───────────── Identidad (LinealCitizens) ─────────────
+
+    /**
+     * @notice Emite un perfil soulbound en LinealCitizens. Requiere quórum de servers.
+     *         La recompensa de 5 QRM sale del saldo del contrato LinealCitizens.
+     */
+    function mintProfile(
+        address wallet,
+        string calldata username,
+        string calldata imageURI
+    ) external onlyServers {
+        if (linealIdentity == address(0)) revert IdentityNotLinked();
+
+        bytes32 txHash = _computeActionHash(
+            "mintProfile",
+            abi.encode(wallet, username, imageURI)
+        );
+        if (!confirmServers(txHash, "mintProfile")) return;
+
+        ILinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI);
+        emit ProfileIssued(wallet, username, imageURI);
     }
 
     /**
-     * @notice Ejecuta la liberación basada en una transacción validada por el gestor.
-     * Solo puede ser llamada por el transactionManager.
+     * @notice Actualiza la imagen de un perfil existente. Requiere quórum de servers.
      */
-    function executeTransactionRelease(bytes32 txId) external nonReentrant {
-        if (msg.sender != transactionManager) revert Bank_Unauthorized();
+    function setProfileImageURI(address wallet, string calldata newImageURI) external onlyServers {
+        if (linealIdentity == address(0)) revert IdentityNotLinked();
 
-        (address to, uint256 amount, bool executed, bytes32 fromAccount) =
-                                ILinealTransactions(transactionManager).getTransactionForBank(txId);
+        bytes32 txHash = _computeActionHash(
+            "setProfileImageURI",
+            abi.encode(wallet, newImageURI)
+        );
+        if (!confirmServers(txHash, "setProfileImageURI")) return;
 
-        if (!executed) revert Bank_TransactionNotExecuted();
-        if (to == address(0)) revert Bank_InvalidAddress();
-        if (accountBalances[fromAccount] < amount) revert Bank_InsufficientBalance();
-
-        accountBalances[fromAccount] -= amount;
-
-        (bool ok, ) = payable(to).call{value: amount}("");
-        if (!ok) revert Bank_TransferFailed();
-
-        emit EthReleased(fromAccount, msg.sender, to, amount, txId);
+        ILinealCitizens(linealIdentity).setImageURI(wallet, newImageURI);
+        emit ProfileImageUpdated(wallet, newImageURI);
     }
 
-    function accountBalance(bytes32 accountId) external view returns (uint256) {
-        return accountBalances[accountId];
+    function getDirectiva() external view returns (address[] memory) {
+        return _directiva;
     }
 
-    /// @notice ETH total que custodia el banco.
-    function totalReserveBalance() external view returns (uint256) {
-        return address(this).balance;
-    }
-}
+    function setDescription(string calldata newDescription) external onlyQorum {
+        bytes32 txHash = _computeActionHash("setDescription", abi.encode(newDescription));
+        if (!confirm(txHash, "setDescription")) return;
 
-interface ILinealTransactions {
-    function getTransactionForBank(bytes32 txId) external view returns (
-        address to,
-        uint256 amount,
-        bool executed,
-        bytes32 fromAccount
-    );
+        description = newDescription;
+        emit DescriptionUpdated(newDescription);
+    }
+
+    /**
+     * @notice Devuelve todas las subcuentas creadas por esta Institución.
+     */
+    function getSubAccounts() external view returns (bytes32[] memory) {
+        return subAccountIds;
+    }
+
+    /**
+     * @notice Devuelve la dirección del banco vinculado a esta institución.
+     */
+    function getInstitutionBank() external view returns (address) {
+        return address(institutionBank);
+    }
+
+    /**
+     * @notice Devuelve la dirección del contrato de licitaciones (LinealTenders).
+     */
+    function getInstitutionTender() external view returns (address) {
+        return institutionTender;
+    }
+
+    /**
+     * @notice Devuelve la dirección del contrato de identidad (LinealCitizens).
+     */
+    function getIdentity() external view returns (address) {
+        return linealIdentity;
+    }
 }

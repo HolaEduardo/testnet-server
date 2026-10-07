@@ -8,6 +8,7 @@ import { Chain } from 'viem';
 import { Web3Auth } from '@web3auth/node-sdk';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { OperationService } from '../signingServices/operation.service';
+import {machineId, machineIdSync} from 'node-machine-id';
 
 interface Web3AuthProvider {
     request: (params: { method: string }) => Promise<string>;
@@ -22,6 +23,7 @@ export class WalletService {
     private isInitialized = false;
     private readonly logger = new Logger(WalletService.name);
     private web3auth: Web3Auth;
+    private serverWallet: any;
     private readonly VERIFIER_NAME = 'qorum';
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
@@ -51,6 +53,7 @@ export class WalletService {
             this.logger.log('Wallet initialized');
             this.logger.log('Connecting to Web3Auth wallet provider...');
             this.logger.log('Server Wallet Connection Established');
+            this.serverWallet = await this.getServerWallet();
         } catch (error) {
             this.logger.error(`Failed to initialize Web3Auth: ${error.message}`);
             if (error.stack) this.logger.debug(error.stack);
@@ -61,6 +64,10 @@ export class WalletService {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
+    public async getServerWallet() {
+        let id = await machineId();
+        return await this.userConnectWithToken(id);
+    }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
      */
