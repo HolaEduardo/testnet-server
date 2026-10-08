@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
  * @author NeoQuor - Lineal Qorum Protocol
  * @notice Custodia de un token ERC20 por subcuentas para una Institución.
  * Cada transferencia interna paga un fee (en bps) que se acredita a la subcuenta de rewards.
+ * Las cuentas personales de ciudadanos solo pueden ser movidas por su dueño.
  */
 contract LinealQorumBank is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -35,6 +36,9 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
 
+    // accountId => true si es la cuenta personal de un ciudadano (la directiva no puede moverla)
+    mapping(bytes32 => bool) public personalAccount;
+
     address public transactionManager;
 
     event TokenDeposited(bytes32 indexed accountId, address indexed depositor, uint256 amount);
@@ -43,7 +47,14 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
     event TokenReleased(bytes32 indexed accountId, address caller, address indexed to, uint256 amount, bytes32 reason);
     event InternalTransfer(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
+    event PersonalAccountCreated(bytes32 indexed accountId);
     event TransactionManagerSet(address indexed manager);
+    event CitizenTransfer(
+        address indexed citizen,
+        bytes32 indexed fromAccount,
+        bytes32 indexed toAccount,
+        uint256 amount
+    );
 
     error InvalidSubAccount();
     error Bank_Unauthorized();
@@ -54,6 +65,9 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
     error Bank_ZeroAmount();
     error Bank_InsufficientBalance();
     error Bank_TransactionNotExecuted();
+    error Bank_IdentityNotLinked();
+    error Bank_NoAccount();
+    error Bank_PersonalAccount();
 
     /**
      * @param _institutionAddress Dueño del banco.
@@ -79,8 +93,18 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit RewardsAccountSet(id);
     }
 
+    // ───────────── Creación de cuentas ─────────────
+
+    /// @notice Crea una subcuenta de la institución (movible por el quórum).
     function createSubAccount(string calldata accountName) external onlyOwner returns (bytes32 accountId) {
         return _createSubAccount(accountName);
+    }
+
+    /// @notice Crea la cuenta personal de un ciudadano (solo su dueño puede moverla).
+    function createCitizenAccount(string calldata accountName) external onlyOwner returns (bytes32 accountId) {
+        accountId = _createSubAccount(accountName);
+        personalAccount[accountId] = true;
+        emit PersonalAccountCreated(accountId);
     }
 
     function _createSubAccount(string memory accountName) internal returns (bytes32 accountId) {
@@ -93,11 +117,14 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit SubAccountCreated(accountId, accountName);
     }
 
+    // ───────────── Configuración ─────────────
+
     /**
-     * @notice Cambia la subcuenta que recibe los rewards (debe existir).
+     * @notice Cambia la subcuenta que recibe los rewards (debe existir y no ser personal).
      */
     function setRewardsAccount(bytes32 accountId) external onlyOwner {
         if (!activeSubAccounts[accountId]) revert InvalidSubAccount();
+        if (personalAccount[accountId]) revert Bank_PersonalAccount();
         rewardsAccountId = accountId;
         emit RewardsAccountSet(accountId);
     }
@@ -107,6 +134,8 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         transactionManager = _manager;
         emit TransactionManagerSet(_manager);
     }
+
+    // ───────────── Depósitos ─────────────
 
     /**
      * @notice Deposita tokens ERC20 en una subcuenta del banco.
@@ -128,9 +157,12 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit TokenDeposited(accountId, msg.sender, received);
     }
 
+    // ───────────── Retiros ─────────────
+
     /**
-     * @notice Libera tokens de una subcuenta hacia el exterior.
+     * @notice Libera tokens de una subcuenta de la institución hacia el exterior.
      * El quórum ya se valida en LinealInstitution.releaseFromBank.
+     * No puede usarse sobre cuentas personales de ciudadanos.
      */
     function release(
         bytes32 accountId,
@@ -139,6 +171,22 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         bytes32 reason
     ) external onlyOwner nonReentrant {
         if (!activeSubAccounts[accountId]) revert InvalidSubAccount();
+        if (personalAccount[accountId]) revert Bank_PersonalAccount();
+        _release(accountId, to, amount, reason);
+    }
+
+    /// @notice El ciudadano retira desde SU subcuenta hacia cualquier address.
+    function releaseFromMyAccount(address to, uint256 amount) external nonReentrant {
+        bytes32 accountId = accountOf(msg.sender);
+        _release(accountId, to, amount, bytes32("citizen"));
+    }
+
+    function _release(
+        bytes32 accountId,
+        address to,
+        uint256 amount,
+        bytes32 reason
+    ) internal {
         if (to == address(0)) revert Bank_InvalidAddress();
         if (amount == 0) revert Bank_ZeroAmount();
         if (accountBalances[accountId] < amount) revert Bank_InsufficientBalance();
@@ -150,16 +198,47 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit TokenReleased(accountId, msg.sender, to, amount, reason);
     }
 
+    // ───────────── Transferencias internas ─────────────
+
     /**
-     * @notice Mueve tokens entre dos subcuentas del mismo banco.
+     * @notice Mueve tokens entre dos subcuentas, ordenado por la Institución (multisig).
      * @dev Cobra `rewardsBps` sobre `amount`: la cuenta destino recibe `amount - fee` y la
      * cuenta de rewards recibe `fee`. No se cobra fee si origen o destino es la cuenta de rewards.
+     * El origen no puede ser una cuenta personal.
      */
     function internalTransfer(
         bytes32 fromAccount,
         bytes32 toAccount,
         uint256 amount
     ) external onlyOwner {
+        if (personalAccount[fromAccount]) revert Bank_PersonalAccount();
+        _internalTransfer(fromAccount, toAccount, amount);
+    }
+
+    /**
+     * @notice El ciudadano mueve fondos desde SU subcuenta (la de su perfil NFT).
+     * @dev Aplica el mismo fee de rewards que `internalTransfer`.
+     */
+    function moveFromMyAccount(bytes32 toAccount, uint256 amount) external nonReentrant {
+        bytes32 fromAccount = accountOf(msg.sender);
+        _internalTransfer(fromAccount, toAccount, amount);
+        emit CitizenTransfer(msg.sender, fromAccount, toAccount, amount);
+    }
+
+    /// @notice Subcuenta del perfil de `wallet`, leída desde LinealCitizens.
+    function accountOf(address wallet) public view returns (bytes32) {
+        address identity = IInstitutionIdentity(institutionAddress).getIdentity();
+        if (identity == address(0)) revert Bank_IdentityNotLinked();
+        bytes32 id = ICitizensAccounts(identity).subAccountOf(wallet);
+        if (id == bytes32(0)) revert Bank_NoAccount();
+        return id;
+    }
+
+    function _internalTransfer(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        uint256 amount
+    ) internal {
         if (!activeSubAccounts[fromAccount] || !activeSubAccounts[toAccount]) revert InvalidSubAccount();
         require(fromAccount != toAccount, "ReserveBank: same account");
         if (amount == 0) revert Bank_ZeroAmount();
@@ -181,9 +260,12 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit InternalTransfer(fromAccount, toAccount, amount);
     }
 
+    // ───────────── Gestor de transacciones ─────────────
+
     /**
      * @notice Ejecuta la liberación basada en una transacción validada por el gestor.
      * Solo puede ser llamada por el transactionManager.
+     * No puede mover fondos de cuentas personales.
      */
     function executeTransactionRelease(bytes32 txId) external nonReentrant {
         if (msg.sender != transactionManager) revert Bank_Unauthorized();
@@ -192,6 +274,7 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
                                 ILinealTransactions(transactionManager).getTransactionForBank(txId);
 
         if (!executed) revert Bank_TransactionNotExecuted();
+        if (personalAccount[fromAccount]) revert Bank_PersonalAccount();
         if (to == address(0)) revert Bank_InvalidAddress();
         if (accountBalances[fromAccount] < amount) revert Bank_InsufficientBalance();
 
@@ -201,6 +284,8 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
 
         emit TokenReleased(fromAccount, msg.sender, to, amount, txId);
     }
+
+    // ───────────── Vistas ─────────────
 
     function accountBalance(bytes32 accountId) external view returns (uint256) {
         return accountBalances[accountId];
@@ -219,4 +304,14 @@ interface ILinealTransactions {
         bool executed,
         bytes32 fromAccount
     );
+}
+
+/// @notice Mínima interfaz de LinealInstitution para resolver la identidad vinculada.
+interface IInstitutionIdentity {
+    function getIdentity() external view returns (address);
+}
+
+/// @notice Mínima interfaz de LinealCitizens para resolver la subcuenta de un perfil.
+interface ICitizensAccounts {
+    function subAccountOf(address wallet) external view returns (bytes32);
 }

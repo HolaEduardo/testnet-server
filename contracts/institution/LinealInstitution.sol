@@ -5,14 +5,8 @@ import "../governance/LinealQorum.sol";
 import "../economy/banks/LinealQorumBank.sol";
 import "../economy/token/LinealToken.sol";
 import "../institution/LinealTender.sol";
+import "../institution/LinealCitizens.sol"; // ajusta la ruta a donde esté tu archivo
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-/// @notice Interfaz mínima de LinealCitizens (no embebe su bytecode).
-interface ILinealCitizens {
-    function owner() external view returns (address);
-    function mintProfile(address wallet, string calldata username, string calldata imageURI) external;
-    function setImageURI(address wallet, string calldata newImageURI) external;
-}
 
 /**
  * @title LinealInstitution - NeoQuor
@@ -25,8 +19,11 @@ contract LinealInstitution is LinealQorum {
     address public linealCoin;
     address public institutionBank;
     address public institutionTender;
+    bytes32 public rewardsAccountId;
     address public stableCoin;
     address public identityContract_;
+    // Cuenta propia de la institución (distinta de Rewards, de ciudadanos y de licitaciones)
+    bytes32 public institutionAccountId;
     uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
     bytes32[] public subAccountIds;
@@ -36,7 +33,7 @@ contract LinealInstitution is LinealQorum {
     // Directiva = los humans definidos al desplegar
     address[] private _directiva;
     mapping(address => bool) public isDirectiva;
-
+    event RewardsAccountCreated(bytes32 indexed accountId);
     event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
@@ -44,14 +41,12 @@ contract LinealInstitution is LinealQorum {
     event TendersLinked(address indexed tendersAddress);
     event IdentityLinked(address indexed identityAddress);
     event ProfileIssued(address indexed wallet, string username, string imageURI);
+    event CitizenAccountCreated(address indexed wallet, bytes32 indexed accountId);
     event ProfileImageUpdated(address indexed wallet, string newImageURI);
     event TenderIssued(uint256 indexed tokenId, string title, string documentURL);
     event PaymentProcessed(address indexed wallet, uint256 amount);
-
-    error IdentityAlreadyLinked();
-    error InvalidIdentityAddress();
-    error IdentityOwnerMismatch();
-    error IdentityNotLinked();
+    event TenderAccountCreated(uint256 indexed tokenId, bytes32 indexed accountId);
+    event InstitutionAccountCreated(bytes32 indexed accountId, string accountName);
     error MintFailed();
     error PaymentFailed();
     error BankNotLinked();
@@ -97,9 +92,15 @@ contract LinealInstitution is LinealQorum {
 
         // La subcuenta "Rewards" la crea el banco en su constructor: se registra aquí también.
         bytes32 rewardsId = bank.rewardsAccountId();
+        rewardsAccountId = rewardsId;          // <- nuevo
         activeSubAccounts[rewardsId] = true;
         subAccountIds.push(rewardsId);
-
+        // Cuenta propia de la institución
+        bytes32 instId = bank.createSubAccount(_institutionName);
+        institutionAccountId = instId;
+        activeSubAccounts[instId] = true;
+        subAccountIds.push(instId);
+        emit InstitutionAccountCreated(instId, _institutionName);
         emit BankLinked(institutionBank);
 
         // Licitaciones (NFT): esta Institución es su owner
@@ -111,27 +112,23 @@ contract LinealInstitution is LinealQorum {
             )
         );
         emit TendersLinked(institutionTender);
-    }
 
-    // ───────────── Vinculación de identidad (desplegada aparte) ─────────────
-
-    /**
-     * @notice Vincula el contrato LinealCitizens desplegado aparte. Requiere quórum de servers.
-     *         Solo se puede vincular una vez, y esta Institución debe ser su owner.
-     */
-    function setLinealIdentity(address _linealIdentity) external onlyServers {
-        if (linealIdentity != address(0)) revert IdentityAlreadyLinked();
-        if (_linealIdentity == address(0)) revert InvalidIdentityAddress();
-        if (ILinealCitizens(_linealIdentity).owner() != address(this)) revert IdentityOwnerMismatch();
-        linealIdentity = _linealIdentity;
-        emit IdentityLinked(_linealIdentity);
+        // Identidad (NFT soulbound): esta Institución es su owner
+        linealIdentity = address(
+            new LinealCitizens(
+                string.concat(_institutionName, " Citizens"),
+                "CITIZEN",
+                address(this)
+            )
+        );
+        emit IdentityLinked(linealIdentity);
     }
 
     /**
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.
      */
-    function createSubAccount(string calldata accountName) external onlyServers {
+    function createSubAccount(string calldata accountName) external onlyQorum {
         if (institutionBank == address(0)) revert BankNotLinked();
 
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
@@ -147,7 +144,7 @@ contract LinealInstitution is LinealQorum {
         bytes32 fromAccount,
         bytes32 toAccount,
         uint256 amount
-    ) external onlyServers {
+    ) external onlyQorum {
         if (institutionBank == address(0)) revert BankNotLinked();
         if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
         if (!activeSubAccounts[toAccount]) revert InvalidSubAccount();
@@ -156,7 +153,7 @@ contract LinealInstitution is LinealQorum {
             "moveFundsToSubAccount",
             abi.encode(fromAccount, toAccount, amount)
         );
-        if (!confirmServers(txHash, "moveFundsToSubAccount")) return;
+        if (!confirm(txHash, "moveFundsToSubAccount")) return;
 
         LinealQorumBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
         emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
@@ -190,60 +187,77 @@ contract LinealInstitution is LinealQorum {
         uint256 amount
     ) external onlyServers {
         if (institutionTender == address(0)) revert TendersNotLinked();
+        if (institutionBank == address(0)) revert BankNotLinked();
 
-        bytes32 txHash = _computeActionHash(
-            "mintTender",
-            abi.encode(title, tenderDescription, imageURI, documentURL)
-        );
+        {
+            bytes32 txHash = _computeActionHash(
+                "mintTender",
+                abi.encode(title, tenderDescription, imageURI, documentURL, amount)
+            );
+            if (!confirmServers(txHash, "mintTender")) return;
+        }
 
-        if (!confirmServers(txHash, "mintTender")) return;
+        // 1. Crear la subcuenta de la licitación en el banco
+        bytes32 id = LinealQorumBank(institutionBank).createSubAccount(title);
+        activeSubAccounts[id] = true;
+        subAccountIds.push(id);
 
+        // 2. Mintear la licitación pasando la subcuenta como argumento
         uint256 tokenId = LinealTender(institutionTender).mintTender(
             title,
             tenderDescription,
             imageURI,
             documentURL,
-            amount
+            amount,
+            id
         );
 
         emit TenderIssued(tokenId, title, documentURL);
+        emit TenderAccountCreated(tokenId, id);
     }
+
     // ───────────── Identidad (LinealCitizens) ─────────────
 
     /**
      * @notice Emite un perfil soulbound en LinealCitizens. Requiere quórum de servers.
-     *         La recompensa de 5 QRM sale del saldo del contrato LinealCitizens.
+     *         Primero crea la subcuenta del ciudadano en el banco y luego mintea el perfil
+     *         pasando el id de la subcuenta. La recompensa de 5 QRM sale del saldo de LinealCitizens.
      */
     function mintProfile(
         address wallet,
         string calldata username,
         string calldata imageURI
     ) external onlyServers {
-        if (linealIdentity == address(0)) revert IdentityNotLinked();
-
         bytes32 txHash = _computeActionHash(
             "mintProfile",
             abi.encode(wallet, username, imageURI)
         );
         if (!confirmServers(txHash, "mintProfile")) return;
 
-        ILinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI);
+        // 1. Crear la subcuenta del ciudadano en el banco
+// antes: createSubAccount(username)
+        bytes32 id = LinealQorumBank(institutionBank).createCitizenAccount(username);
+        activeSubAccounts[id] = true;
+        subAccountIds.push(id);
+
+        // 2. Mintear el perfil pasando la subcuenta como argumento
+        LinealCitizens(payable(linealIdentity)).mintProfile(wallet, username, imageURI, id);
+
         emit ProfileIssued(wallet, username, imageURI);
+        emit CitizenAccountCreated(wallet, id);
     }
 
     /**
      * @notice Actualiza la imagen de un perfil existente. Requiere quórum de servers.
      */
     function setProfileImageURI(address wallet, string calldata newImageURI) external onlyServers {
-        if (linealIdentity == address(0)) revert IdentityNotLinked();
-
         bytes32 txHash = _computeActionHash(
             "setProfileImageURI",
             abi.encode(wallet, newImageURI)
         );
         if (!confirmServers(txHash, "setProfileImageURI")) return;
 
-        ILinealCitizens(linealIdentity).setImageURI(wallet, newImageURI);
+        LinealCitizens(payable(linealIdentity)).setImageURI(wallet, newImageURI);
         emit ProfileImageUpdated(wallet, newImageURI);
     }
 
@@ -285,5 +299,9 @@ contract LinealInstitution is LinealQorum {
      */
     function getIdentity() external view returns (address) {
         return linealIdentity;
+    }
+
+    function getRewardsAccountId() external view returns (bytes32) {
+        return LinealQorumBank(institutionBank).rewardsAccountId();
     }
 }

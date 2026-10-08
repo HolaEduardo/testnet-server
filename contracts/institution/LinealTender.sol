@@ -9,7 +9,7 @@ import "@openzeppelin/contracts/utils/Strings.sol";
 /**
  * @title LinealTenders - NeoQuor
  * @notice Licitaciones como NFT. Cada licitación es un token (soulbound, en custodia de la
- * Institución) con título, descripción, imagen y URL del documento.
+ * Institución) con título, descripción, imagen, URL del documento y su subcuenta en el banco.
  * Solo el owner (la Institución) puede emitirlas y modificarlas.
  */
 contract LinealTender is ERC721, Ownable {
@@ -30,6 +30,7 @@ contract LinealTender is ERC721, Ownable {
         uint256 amount;        // Monto de la licitación
         uint256 createdAt;
         bool active;
+        bytes32 subAccountId;  // Subcuenta del banco asociada a la licitación
     }
 
     mapping(uint256 => Tender) private tenders;
@@ -40,7 +41,8 @@ contract LinealTender is ERC721, Ownable {
         string description,
         string imageURI,
         string documentURL,
-        uint256 amount
+        uint256 amount,
+        bytes32 subAccountId
     );
     event TenderUpdated(
         uint256 indexed tokenId,
@@ -60,7 +62,9 @@ contract LinealTender is ERC721, Ownable {
     error EmptyDocumentURL();
     error TenderDoesNotExist();
     error NonTransferable();
-    error InvalidAmount();   // <- nuevo
+    error InvalidAmount();
+    error InvalidSubAccount();
+
     /// @param _name               Nombre de la colección.
     /// @param _symbol             Símbolo de la colección.
     /// @param _institutionAddress Dueño del contrato (la Institución). Recibe los NFT.
@@ -78,21 +82,25 @@ contract LinealTender is ERC721, Ownable {
 
     /**
      * @notice Emite una licitación como NFT a la Institución (solo owner).
-     * @param _title       Título (máx. 100 bytes).
-     * @param _description Descripción.
-     * @param _imageURI    URL de la foto/imagen.
-     * @param _documentURL URL del documento de la licitación.
+     * @param _title         Título (máx. 100 bytes).
+     * @param _description   Descripción.
+     * @param _imageURI      URL de la foto/imagen.
+     * @param _documentURL   URL del documento de la licitación.
+     * @param _amount        Monto de la licitación.
+     * @param _subAccountId  Subcuenta del banco creada previamente por la Institución.
      */
     function mintTender(
         string calldata _title,
         string calldata _description,
         string calldata _imageURI,
         string calldata _documentURL,
-        uint256 _amount
+        uint256 _amount,
+        bytes32 _subAccountId
     ) external onlyOwner returns (uint256 tokenId) {
         _validate(_title, _description, _imageURI, _documentURL);
 
         if (_amount == 0) revert InvalidAmount();
+        if (_subAccountId == bytes32(0)) revert InvalidSubAccount();
 
         tokenId = ++tenderCounter;
 
@@ -104,7 +112,8 @@ contract LinealTender is ERC721, Ownable {
             documentURL: _documentURL,
             amount: _amount,
             createdAt: block.timestamp,
-            active: true
+            active: true,
+            subAccountId: _subAccountId
         });
 
         _mint(institutionAddress, tokenId);
@@ -115,11 +124,12 @@ contract LinealTender is ERC721, Ownable {
             _description,
             _imageURI,
             _documentURL,
-            _amount
+            _amount,
+            _subAccountId
         );
     }
 
-    /// @notice Actualiza los datos de una licitación existente (solo owner).
+    /// @notice Actualiza los datos de una licitación existente (solo owner). La subcuenta no cambia.
     function updateTender(
         uint256 tokenId,
         string calldata _title,
@@ -130,12 +140,14 @@ contract LinealTender is ERC721, Ownable {
     ) external onlyOwner {
         if (_ownerOf(tokenId) == address(0)) revert TenderDoesNotExist();
         _validate(_title, _description, _imageURI, _documentURL);
+        if (amount == 0) revert InvalidAmount();
 
         Tender storage t = tenders[tokenId];
         t.title = _title;
         t.description = _description;
         t.imageURI = _imageURI;
         t.documentURL = _documentURL;
+        t.amount = amount;
 
         emit TenderUpdated(tokenId, _title, _description, _imageURI, _documentURL, amount);
     }
@@ -156,6 +168,12 @@ contract LinealTender is ERC721, Ownable {
 
     function getTenderCounter() external view returns (uint256) {
         return tenderCounter;
+    }
+
+    /// @notice Subcuenta del banco asociada a una licitación.
+    function subAccountOf(uint256 tokenId) external view returns (bytes32) {
+        if (_ownerOf(tokenId) == address(0)) revert TenderDoesNotExist();
+        return tenders[tokenId].subAccountId;
     }
 
     /// @notice Lista todos los ids de licitaciones emitidas (1..tenderCounter).
@@ -195,11 +213,8 @@ contract LinealTender is ERC721, Ownable {
                     '"description":"', _escape(t.description), '",',
                     '"image":"', _escape(t.imageURI), '",',
                     '"external_url":"', _escape(t.documentURL), '",',
-                    '"attributes":[',
-                    '{"trait_type":"Institution","value":"', Strings.toHexString(institutionAddress), '"},',
-                    '{"trait_type":"Status","value":"', t.active ? "Active" : "Closed", '"},',
-                    '{"display_type":"date","trait_type":"Created","value":', Strings.toString(t.createdAt), '}',
-                    ']}'
+                    _attributes(t),
+                    '}'
                 )
             )
         );
@@ -208,6 +223,17 @@ contract LinealTender is ERC721, Ownable {
     }
 
     // --- INTERNAS ---
+
+    function _attributes(Tender storage t) internal view returns (string memory) {
+        return string.concat(
+            '"attributes":[',
+            '{"trait_type":"Institution","value":"', Strings.toHexString(institutionAddress), '"},',
+            '{"trait_type":"Status","value":"', t.active ? "Active" : "Closed", '"},',
+            '{"trait_type":"Account","value":"', Strings.toHexString(uint256(t.subAccountId), 32), '"},',
+            '{"display_type":"date","trait_type":"Created","value":', Strings.toString(t.createdAt), '}',
+            ']'
+        );
+    }
 
     /// @dev Soulbound: se puede mintear, pero no transferir entre wallets.
     function _update(
