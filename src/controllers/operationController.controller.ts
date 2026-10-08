@@ -47,7 +47,7 @@ export class InstitutionalController {
     if (!authHeader) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.readState(authHeader, ApiKey, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.readState(authHeader, args, contractName, contractAddress, functionName);
   }
 
 }

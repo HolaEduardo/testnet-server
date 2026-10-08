@@ -12,7 +12,7 @@ export class LinealInstitutionalService {
    */
 
   async sendInstitutionalOperation(contractName: string, contractAddress: string, args: any[], authHeader: string, operationName: string) {
-    return await this.operationSenderService.execute(authHeader, args, contractName, contractAddress, operationName);
+    return await this.operationSenderService.execute('', authHeader, args, contractName, contractAddress, operationName);
   }
   /**
    * Obtiene todas las subcuentas creadas por la institución
