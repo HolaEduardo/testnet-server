@@ -11,6 +11,7 @@ import {IdentityService} from "./services/userServices/linealIdentity.service";
 import { MessageSignerService } from './services/signingServices/messageSigner.service';
 import {InstitutionalController} from "./controllers/operationController.controller";
 import { LinealInstitutionalService } from './services/institutionalServices/linealInstitutional.service';
+import { DeployContractService } from './services/deployService/deploy-contract.service';
 
 @Module({
   imports: [],
@@ -27,6 +28,7 @@ import { LinealInstitutionalService } from './services/institutionalServices/lin
     SignerService,
       IdentityService,
     DeploymentService,
+    DeployContractService,
     OperationService,
     MessageSignerService,
   ],

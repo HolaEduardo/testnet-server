@@ -4,7 +4,7 @@ import {WalletService} from '../walletServices/wallet.service';
 import { type Abi, encodeFunctionData, type Hex } from 'viem';
 import ArtifactsService from '../artifactServices/artifacts.service';
 
-interface UserOpReceipt {
+export interface UserOpReceipt {
   receipt: {
     transactionHash: Hex;
   };
