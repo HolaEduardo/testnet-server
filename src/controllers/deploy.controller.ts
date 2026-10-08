@@ -49,7 +49,7 @@ export class DeployController {
    *   saltSeed?: string,               // semilla para el salt CREATE2
    * }
    */
-  @Post('/deploy-through-lineal-deployer')
+  @Post('/deploy')
   async deployThroughLinealDeployer(
     @Headers('authorization') authHeader: string,
     @Body('contractName') contractName: string,
