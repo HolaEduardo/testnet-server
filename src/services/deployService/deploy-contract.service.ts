@@ -82,9 +82,8 @@ export class DeployContractService {
      */
     async deployThroughLinealDeployer(
         wallet: ConnectedWallet,
-        linealDeployerAddress: Hex,
         targetContractName: string,
-        targetArgs: any[],
+        args: any[],
         saltSeed: string = '',
     ): Promise<any> {
         this.logger.log(`[LinealDeployer] Preparando deploy de ${targetContractName} via SmartAccount...`);
@@ -118,20 +117,19 @@ export class DeployContractService {
         // 6. Enviar la operación a través del bundler (SmartAccount ERC-4337)
         const calls = [
             {
-                to: linealDeployerAddress,
+                to: "0xaE036c65C649172b43ef7156b009c6221B596B8b",
                 data: callData,
                 value: 0n,
             },
         ];
 
-        this.logger.log(`[LinealDeployer] Enviando UserOperation a ${linealDeployerAddress}...`);
+        this.logger.log(`[LinealDeployer] Enviando UserOperation a "0xaE036c65C649172b43ef7156b009c6221B596B8b"...`);
         const opResult = await this.operationService.sendOperations(wallet, calls);
 
         this.logger.log(`[LinealDeployer] UserOperation enviada. Hash: ${opResult}`);
 
         return {
             contractName: targetContractName,
-            linealDeployerAddress,
             salt,
             userOpHash: opResult,
             smartAccountAddress: wallet.smartAccountAddress,

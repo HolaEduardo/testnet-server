@@ -52,19 +52,16 @@ export class DeployController {
   @Post('/deploy-through-lineal-deployer')
   async deployThroughLinealDeployer(
     @Headers('authorization') authHeader: string,
-    @Body('linealDeployerAddress') linealDeployerAddress: string,
     @Body('contractName') contractName: string,
     @Body('args') args: any[],
     @Body('saltSeed') saltSeed?: string,
   ) {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
-    if (!linealDeployerAddress) throw new BadRequestException('linealDeployerAddress is required');
     if (!contractName) throw new BadRequestException('contractName is required');
 
     const wallet = await this.walletService.userConnectWithToken(authHeader);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
-      linealDeployerAddress as Hex,
       contractName,
       args ?? [],
       saltSeed ?? '',
