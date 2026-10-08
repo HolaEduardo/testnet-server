@@ -95,7 +95,7 @@ export class DeployContractService {
         const deployData = encodeDeployData({
             abi: artifact.abi,
             bytecode: artifact.bytecode as Hex,
-            args: targetArgs,
+            args,
         });
 
         // 3. Generar salt CREATE2 determinístico
