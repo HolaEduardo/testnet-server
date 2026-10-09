@@ -198,6 +198,54 @@ export class OperationService {
     }
   }
 
+  async executeMultisig(apiKey: any, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+    try {
+      const artifact = await this.artifactsService.getArtifactByName(contractName);
+
+      const calls = [{
+        to: contractAddress as `0x${string}`,
+        abi: artifact.abi,
+        functionName: operationName,
+        args: args,
+        value: 0n,
+      }];
+
+      const wallet = await this.walletService.userConnectWithToken(authHeader);
+
+      const institutionalServer = await this.walletService.userConnectWithToken(apiKey);
+      this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
+      this.logger.log(`Institutional: ${wallet.institutionalServer.address}`);
+      const encodedCalls = calls.map((c) => ({
+        to: c.to,
+        data: encodeFunctionData({
+          abi: c.abi,
+          functionName: c.functionName,
+          args: c.args,
+        }),
+        value: c.value ? BigInt(c.value) : 0n,
+      }));
+
+      // Enviar UserOperation
+      this.logger.log(
+          `📦 Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+      );
+
+      const receipt = await this.sendOperations(wallet, encodedCalls);
+      const receiptInstitutional = await this.sendOperations(institutionalServer, encodedCalls);
+      const qorumServer = await this.walletService
+      return {
+        transactionHash: receipt.receipt.transactionHash,
+      };
+    } catch (error: unknown) {
+      const errorMessage =
+          error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(errorMessage);
+      if (errorStack) this.logger.error(errorStack);
+      throw error;
+    }
+  }
+
   async executeEOA(authHeader: string, args: any[], contractName: string, contractAddress: any, functionName?: string) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
