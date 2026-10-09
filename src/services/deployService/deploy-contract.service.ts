@@ -126,16 +126,15 @@ export class DeployContractService {
         this.logger.log(`[LinealDeployer] Enviando UserOperation a "0xaE036c65C649172b43ef7156b009c6221B596B8b"...`);
         const opResult = await this.operationService.sendOperations(wallet, calls);
 
-        this.logger.log(`[LinealDeployer] UserOperation enviada. Hash: ${opResult}`);
+        this.logger.log(`[LinealDeployer] UserOperation enviada. Tx: ${opResult?.receipt?.transactionHash}`);
 
         return {
             contractName: targetContractName,
-            salt,
-            userOpHash: opResult,
+            salt: salt.toString(),
+            txHash: opResult?.receipt?.transactionHash ?? null,
             smartAccountAddress: wallet.smartAccountAddress,
             deployedAt: new Date().toISOString(),
             status: 'pending_confirmation',
-            note: 'El contrato se desplegará cuando el quórum de servidores confirme la operación en LinealDeployer.',
         };
     }
 }
