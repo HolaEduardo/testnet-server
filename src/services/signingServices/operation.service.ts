@@ -167,8 +167,8 @@ export class OperationService {
       const microServiceWallet = await this.walletService.userConnectWithToken(apiKey);
       const serverWallet = await this.walletService.getServerWallet();
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
-      this.logger.log(`SmartAccount: ${wallet.serverWallet.address}`);
-      this.logger.log(`SmartAccount: ${wallet.microServiceWallet.address}`);
+      this.logger.log(`SmartAccount: ${microServiceWallet.serverWallet.address}`);
+      this.logger.log(`SmartAccount: ${serverWallet.address}`);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
         data: encodeFunctionData({
