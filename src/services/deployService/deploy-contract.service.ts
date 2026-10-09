@@ -99,7 +99,7 @@ export class DeployContractService {
         });
 
         // 3. Generar salt CREATE2 determinístico
-        const saltInput = `${targetContractName}:${saltSeed}:${Date.now()}`;
+        const saltInput = `${targetContractName}:${saltSeed}`;
         const salt = ('0x' + Buffer.from(saltInput).toString('hex').padEnd(64, '0').slice(0, 64)) as Hex;
 
         this.logger.log(`[LinealDeployer] Salt: ${salt}`);
@@ -114,7 +114,7 @@ export class DeployContractService {
             args: [deployData, salt],
         });
 
-        const deployerAddress = "0xaE036c65C649172b43ef7156b009c6221B596B8b";
+        const deployerAddress = "0xb081EE81789A30E46adCaA9aA2d9B494b728228B";
 
         // Calcular la dirección esperada con CREATE2
         const initCodeHash = keccak256(deployData);
