@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Hex, encodeDeployData, encodeFunctionData } from 'viem';
+import { type Hex, encodeDeployData, encodeFunctionData, decodeEventLog, getCreate2Address, keccak256 } from 'viem';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import ArtifactsService from '../artifactServices/artifacts.service';
 import { OperationService } from '../signingServices/operation.service';
@@ -114,27 +114,64 @@ export class DeployContractService {
             args: [deployData, salt],
         });
 
-        // 6. Enviar la operación a través del bundler (SmartAccount ERC-4337)
+        const deployerAddress = "0xaE036c65C649172b43ef7156b009c6221B596B8b";
+
+        // Calcular la dirección esperada con CREATE2
+        const initCodeHash = keccak256(deployData);
+        const expectedAddress = getCreate2Address({
+            from: deployerAddress,
+            salt,
+            bytecodeHash: initCodeHash,
+        });
+        
+        this.logger.log(`[LinealDeployer] Dirección esperada del contrato: ${expectedAddress}`);
+
         const calls = [
             {
-                to: "0xaE036c65C649172b43ef7156b009c6221B596B8b",
+                to: deployerAddress,
                 data: callData,
                 value: 0n,
             },
         ];
 
-        this.logger.log(`[LinealDeployer] Enviando UserOperation a "0xaE036c65C649172b43ef7156b009c6221B596B8b"...`);
+        this.logger.log(`[LinealDeployer] Enviando UserOperation a ${deployerAddress}...`);
         const opResult = await this.operationService.sendOperations(wallet, calls);
 
-        this.logger.log(`[LinealDeployer] UserOperation enviada. Tx: ${opResult?.receipt?.transactionHash}`);
+        const txHash = opResult?.receipt?.transactionHash;
+        this.logger.log(`[LinealDeployer] UserOperation enviada. Tx: ${txHash}`);
+
+        // Polling: Esperar hasta que el contrato esté desplegado (haya código en la address)
+        this.logger.log(`[LinealDeployer] Iniciando polling para ${expectedAddress}...`);
+        let isDeployed = false;
+        const maxAttempts = 30; // 30 intentos (ej. 1 minuto)
+        const delayMs = 2000;   // 2 segundos entre intentos
+        
+        for (let i = 0; i < maxAttempts; i++) {
+            try {
+                const code = await wallet.publicClient.getCode({ address: expectedAddress });
+                if (code && code !== '0x') {
+                    isDeployed = true;
+                    this.logger.log(`[LinealDeployer] ¡Contrato desplegado exitosamente en ${expectedAddress}!`);
+                    break;
+                }
+            } catch (e) {
+                this.logger.warn(`[LinealDeployer] Error en polling: ${e.message}`);
+            }
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+
+        if (!isDeployed) {
+            this.logger.warn(`[LinealDeployer] Polling finalizó, pero el contrato aún no está desplegado (esperando firmas del quórum).`);
+        }
 
         return {
             contractName: targetContractName,
+            contractAddress: expectedAddress,
+            txHash,
             salt: salt.toString(),
-            txHash: opResult?.receipt?.transactionHash ?? null,
             smartAccountAddress: wallet.smartAccountAddress,
             deployedAt: new Date().toISOString(),
-            status: 'pending_confirmation',
+            status: isDeployed ? 'deployed' : 'pending_confirmation',
         };
     }
 }
