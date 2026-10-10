@@ -187,11 +187,11 @@ export class OperationService {
       const receipt = await this.sendOperations(wallet, encodedCalls);
       const microServiceReceipt = await this.sendOperations(microServiceWallet, encodedCalls);
       const serverWalletReceipt = await this.sendOperations(serverWallet, encodedCalls);
-      return {
-        transactionHash: receipt.receipt.transactionHash,
-        microServiceReceipt: microServiceReceipt.receipt.transactionHash,
-        serverWalletReceipt: serverWalletReceipt.receipt.transactionHash
-      };
+      return [
+      receipt.receipt.transactionHash,
+       microServiceReceipt.receipt.transactionHash,
+     serverWalletReceipt.receipt.transactionHash
+      ];
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
