@@ -12,6 +12,7 @@ const CONTRACT_FOLDERS: Record<string, string> = {
   LinealReputation: 'identity',
   LinealGenesis: 'kernel',
   LinealInstitution: 'institution',
+  LinealToken: 'token',
 };
 
 @Injectable()
