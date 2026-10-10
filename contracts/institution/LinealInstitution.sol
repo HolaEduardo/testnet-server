@@ -132,7 +132,7 @@ contract LinealInstitution is LinealQorum {
         if (institutionBank == address(0)) revert BankNotLinked();
 
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
-        if (!confirmServers(txHash, "createSubAccount")) return;
+        if (!confirm(txHash, "createSubAccount")) return;
 
         bytes32 id = LinealQorumBank(institutionBank).createSubAccount(accountName);
         activeSubAccounts[id] = true;
