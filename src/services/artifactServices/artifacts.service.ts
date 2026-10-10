@@ -6,7 +6,7 @@ import * as path from 'path';
 // Mapping de contratos a sus carpetas
 const CONTRACT_FOLDERS: Record<string, string> = {
   LinealDeployer: 'core',
-  LinealQorum: 'core',
+  LinealQorumBank: 'economy/banks',
   LinealIdentity: 'identity',
   LinealCitizens: 'identity',
   LinealReputation: 'identity',
