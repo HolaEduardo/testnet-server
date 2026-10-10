@@ -218,7 +218,7 @@ export class OperationService {
       }];
 
       const wallet = await this.walletService.userConnectWithToken(authHeader);
-      this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
+      this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`, args, contractAddress, contractName);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
         data: encodeFunctionData({
