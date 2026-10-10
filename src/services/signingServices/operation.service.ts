@@ -165,8 +165,10 @@ export class OperationService {
 
       const wallet = await this.walletService.userConnectWithToken(authHeader);
       const microServiceWallet = await this.walletService.userConnectWithToken(apiKey);
+      const serverWallet = await this.walletService.getServerWallet();
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
       this.logger.log(`SmartAccount: ${microServiceWallet.smartAccount.address}`);
+      this.logger.log(`SmartAccount: ${serverWallet.smartAccount.address}`);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
         data: encodeFunctionData({
@@ -184,9 +186,11 @@ export class OperationService {
 
       const receipt = await this.sendOperations(wallet, encodedCalls);
       const microServiceReceipt = await this.sendOperations(microServiceWallet, encodedCalls);
+      const serverWalletReceipt = await this.sendOperations(serverWallet, encodedCalls);
       return [
       receipt.receipt.transactionHash,
-       microServiceReceipt.receipt.transactionHash
+       microServiceReceipt.receipt.transactionHash,
+     serverWalletReceipt.receipt.transactionHash
       ];
     } catch (error: unknown) {
       const errorMessage =
