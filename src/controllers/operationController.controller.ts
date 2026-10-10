@@ -22,6 +22,21 @@ export class InstitutionalController {
     return await this.operationSenderService.execute(apiKey, authHeader, args, contractName, contractAddress, functionName);
   }
 
+  @Post('/send-transaction')
+  async sendInstitutionalOperation(
+    @Headers('authorization') authHeader: string,
+    @Body('contractAddress') contractAddress: string,
+    @Body('contractName') contractName: string,
+    @Body('functionName') functionName: string,
+    @Body('args') args: any[],
+  ) {
+    if (!authHeader) {
+      throw new BadRequestException('Authorization Bearer token is required');
+    }
+    return await this.operationSenderService.execute( authHeader, args, contractName, contractAddress, functionName);
+  }
+
+
 
   @Post('/send-raw-operation')
   async sendRawOperation(
