@@ -37,6 +37,12 @@ contract LinealInstitution is LinealQorum {
     event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
     event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
+    event FundsMovedToBank(
+        bytes32 indexed fromAccount,
+        address indexed destBank,
+        bytes32 indexed toAccount,
+        uint256 amount
+    );
     event BankLinked(address indexed bankAddress);
     event TendersLinked(address indexed tendersAddress);
     event IdentityLinked(address indexed identityAddress);
@@ -52,6 +58,7 @@ contract LinealInstitution is LinealQorum {
     error BankNotLinked();
     error TendersNotLinked();
     error InvalidSubAccount();
+    error InvalidDestBank();
 
     constructor(
         address _tokenAddress,
@@ -157,6 +164,36 @@ contract LinealInstitution is LinealQorum {
 
         LinealQorumBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
         emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
+    }
+
+    /**
+     * @notice Envía fondos de una subcuenta del banco de esta Institución a una subcuenta
+     *         del banco de OTRA institución. Requiere quórum de signers.
+     * @dev El banco destino debe custodiar el mismo token (lo valida el banco).
+     *      `toAccount` pertenece al banco destino, por eso no se valida contra `activeSubAccounts`.
+     * @param fromAccount Subcuenta de origen en el banco de esta Institución.
+     * @param destBank    Dirección del LinealQorumBank destino.
+     * @param toAccount   Subcuenta de destino en `destBank`.
+     * @param amount      Monto bruto a debitar (el banco descuenta el fee de rewards).
+     */
+    function moveFundsToBank(
+        bytes32 fromAccount,
+        address destBank,
+        bytes32 toAccount,
+        uint256 amount
+    ) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (destBank == address(0) || destBank == institutionBank) revert InvalidDestBank();
+
+        bytes32 txHash = _computeActionHash(
+            "moveFundsToBank",
+            abi.encode(fromAccount, destBank, toAccount, amount)
+        );
+        if (!confirm(txHash, "moveFundsToBank")) return;
+
+        LinealQorumBank(institutionBank).transferToBank(fromAccount, destBank, toAccount, amount);
+        emit FundsMovedToBank(fromAccount, destBank, toAccount, amount);
     }
 
     function releaseFromBank(

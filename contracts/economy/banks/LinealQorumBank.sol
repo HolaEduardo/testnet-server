@@ -55,6 +55,13 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         bytes32 indexed toAccount,
         uint256 amount
     );
+    event BankTransfer(
+        bytes32 indexed fromAccount,
+        address indexed destBank,
+        bytes32 indexed toAccount,
+        uint256 amount,
+        uint256 fee
+    );
 
     error InvalidSubAccount();
     error Bank_Unauthorized();
@@ -68,6 +75,7 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
     error Bank_IdentityNotLinked();
     error Bank_NoAccount();
     error Bank_PersonalAccount();
+    error Bank_TokenMismatch();
 
     /**
      * @param _institutionAddress Dueño del banco.
@@ -260,6 +268,55 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         emit InternalTransfer(fromAccount, toAccount, amount);
     }
 
+    // ───────────── Transferencias entre bancos ─────────────
+
+    /**
+     * @notice Envía fondos de una subcuenta de ESTE banco a una subcuenta de OTRO banco.
+     * @dev Ordenado por la Institución (multisig). El otro banco debe custodiar el MISMO token.
+     * Se cobra el mismo fee de rewards que en una transferencia interna (queda en este banco);
+     * el banco destino recibe `amount - fee` mediante su `deposit`, que acredita lo realmente
+     * recibido. No requiere ningún cambio ni permiso en el banco destino.
+     * El origen no puede ser una cuenta personal.
+     * @param fromAccount Subcuenta de origen en este banco.
+     * @param destBank    Dirección del contrato LinealQorumBank destino.
+     * @param toAccount   Subcuenta de destino en `destBank`.
+     * @param amount      Monto bruto a debitar de `fromAccount`.
+     */
+    function transferToBank(
+        bytes32 fromAccount,
+        address destBank,
+        bytes32 toAccount,
+        uint256 amount
+    ) external onlyOwner nonReentrant {
+        if (destBank == address(0) || destBank == address(this)) revert Bank_InvalidAddress();
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (personalAccount[fromAccount]) revert Bank_PersonalAccount();
+        if (amount == 0) revert Bank_ZeroAmount();
+        if (accountBalances[fromAccount] < amount) revert Bank_InsufficientBalance();
+        if (IBankDeposit(destBank).token() != address(token)) revert Bank_TokenMismatch();
+
+        uint256 fee = 0;
+        if (fromAccount != rewardsAccountId) {
+            fee = (amount * rewardsBps) / BPS_DENOMINATOR;
+        }
+        uint256 net = amount - fee;
+        if (net == 0) revert Bank_ZeroAmount();
+
+        // Efectos primero
+        accountBalances[fromAccount] -= amount;
+        if (fee > 0) {
+            accountBalances[rewardsAccountId] += fee;
+            emit RewardsFeeCharged(fromAccount, rewardsAccountId, fee);
+        }
+
+        // Interacción: aprobar solo `net`, depositar en el banco destino y limpiar la aprobación
+        token.forceApprove(destBank, net);
+        IBankDeposit(destBank).deposit(toAccount, net);
+        token.forceApprove(destBank, 0);
+
+        emit BankTransfer(fromAccount, destBank, toAccount, amount, fee);
+    }
+
     // ───────────── Gestor de transacciones ─────────────
 
     /**
@@ -314,4 +371,10 @@ interface IInstitutionIdentity {
 /// @notice Mínima interfaz de LinealCitizens para resolver la subcuenta de un perfil.
 interface ICitizensAccounts {
     function subAccountOf(address wallet) external view returns (bytes32);
+}
+
+/// @notice Mínima interfaz de otro LinealQorumBank para recibir fondos.
+interface IBankDeposit {
+    function token() external view returns (address);
+    function deposit(bytes32 accountId, uint256 amount) external;
 }
