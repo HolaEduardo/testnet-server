@@ -222,7 +222,7 @@ contract LinealInstitution is LinealQorum {
         string calldata imageURI,
         string calldata documentURL,
         uint256 amount
-    ) external onlyServers {
+    ) external onlyQorum {
         if (institutionTender == address(0)) revert TendersNotLinked();
         if (institutionBank == address(0)) revert BankNotLinked();
 
@@ -231,7 +231,7 @@ contract LinealInstitution is LinealQorum {
                 "mintTender",
                 abi.encode(title, tenderDescription, imageURI, documentURL, amount)
             );
-            if (!confirmServers(txHash, "mintTender")) return;
+            if (!confirm(txHash, "mintTender")) return;
         }
 
         // 1. Crear la subcuenta de la licitación en el banco
