@@ -206,15 +206,10 @@ export class WalletService {
         const publicClient = this._initCreatePublicClient();
         const artifact = await this.artifactsService.getArtifactByName("EntryPoint");
 
-        const paymasterClient = createPaymasterClient({
-            transport: http("https://rfhfjvwuth.a.pinggy.link"),
-        });
-
         const bundlerClient = createSmartAccountClient({
             client: publicClient,
             bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
-            chain: baseSepolia,
-            paymaster: paymasterClient,
+            chain: baseSepolia
         });
 
         const smartAccount = await toSafeSmartAccount({
