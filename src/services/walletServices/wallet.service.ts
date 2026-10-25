@@ -147,7 +147,7 @@ export class WalletService {
         const localWalletClient = createWalletClient({
             account: account,
             chain: baseSepolia,
-            transport: http(),
+            transport: http()
         });
 
         const salt = keccak256(toHex(account.address));

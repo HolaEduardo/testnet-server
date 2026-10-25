@@ -38,11 +38,7 @@ export class WalletController {
 
   @Get('server-identity')
   async getServerIdentity(@Headers('authorization') authHeader: string) {
-    const wallet = await this.walletService.getServerWallet();
-    return {
-      address: wallet.smartAccount.address,
-      eoaAddress: wallet.eoaAccount.address
-    }
+    return await this.walletService.getServerWallet();
   }
 
   @Get('me-qorum')
