@@ -19,7 +19,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
     bool public isSeedLaunched = false;
 
     uint256 public remainingSupply;
-    uint256 public maxUnlockPerPeriod; // Máxima cantidad de tokens a desbloquear en un periodo
 
     event UnlockExecuted(uint256 amount, uint256 alpha, uint256 idp);
     event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
@@ -31,8 +30,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         uint256 _requiredMachines,
         uint256 _requiredInstitutions,
         uint256 _requiredHumans,
-        uint256 _recoveryQuorum,
-        uint256 _maxUnlockPerPeriod
+        uint256 _recoveryQuorum
     ) LinealQorum(
     _machines,
     _requiredMachines,
@@ -42,7 +40,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
     _requiredHumans,
     _recoveryQuorum) {
         remainingSupply = 10000000000 * 1e18;
-        maxUnlockPerPeriod = _maxUnlockPerPeriod;
     }
 
     // --- FUNCIONES DE SEGURIDAD Y ADMINISTRACIÓN ---
@@ -86,9 +83,8 @@ contract LinealLiquidity is LinealQorum, Pausable {
      * @notice Implementa la lógica LCL/IDP del documento técnico.
      * @param _alpha Índice Alpha.
      * @param _idp Índice IDP.
-     * @param _maxUnlock El límite de desbloqueo del periodo.
      */
-    function _calculateUnlock(uint256 _alpha, uint256 _idp, uint256 _maxUnlock)
+    function _calculateUnlock(uint256 _alpha, uint256 _idp)
     internal
     pure
     returns (uint256)
@@ -118,7 +114,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         // Cálculo Final: FinalUnlock = MaxUnlock * (IDP %) * (LCL Adjust)
 
         // Aplica el factor IDP (dividiendo por 100)
-        uint256 rawUnlock = (_maxUnlock * idpBasePercent) / 100;
+        uint256 rawUnlock = (idpBasePercent) / 100;
 
         // Aplica el factor LCL (dividiendo por 100)
         uint256 finalUnlock = (rawUnlock * lclAdjustment) / 100;
@@ -149,7 +145,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         require(_idp >= 66, "IDP: Desempeno bajo (IDP < 0.66).");
 
         // 4. Calcular el monto final de desbloqueo
-        uint256 unlockAmount = _calculateUnlock(_alpha, _idp, maxUnlockPerPeriod);
+        uint256 unlockAmount = _calculateUnlock(_alpha, _idp);
 
         // Asegurar que no se exceda el suministro restante
         if (unlockAmount > remainingSupply) {
