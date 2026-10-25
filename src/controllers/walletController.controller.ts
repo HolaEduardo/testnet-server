@@ -34,7 +34,7 @@ export class WalletController {
 
   @Get('server-identity')
   async getServerIdentity(@Headers('authorization') authHeader: string) {
-    return await this.walletService.getServerWallet();
+    return await this.walletService.getServerWallet(true);
   }
 
   @Get('me-qorum')

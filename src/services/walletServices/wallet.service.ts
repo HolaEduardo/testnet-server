@@ -22,10 +22,10 @@ export class WalletService {
       private readonly operationService: OperationService,
     ) {}
 
-    public async getServerWallet() {
+    public async getServerWallet(isMe = false) {
         if (this.serverWallet === undefined) {
             const id = await machineId();
-            this.serverWallet = await this.userConnect(id, true);
+            this.serverWallet = await this.userConnect(id, isMe);
 
             return this.serverWallet;
         }
