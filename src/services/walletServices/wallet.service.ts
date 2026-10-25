@@ -210,12 +210,11 @@ export class WalletService {
             transport: http("https://nomos.qorum.one/paymaster"),
         });
 
-        const smartAccount = await toSafeSmartAccount({
-            client: publicClient,
-            owners: [account],
-            version: "1.4.1",
+        const smartAccount = await toSimpleSmartAccount({
+            client: publicClient,                      // cliente de Qorum
+            owner: account,
             entryPoint: { address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: "0.7" },
-            // ver nota abajo sobre el módulo 4337
+            factoryAddress: "0x14EF2B9D97c226B4f369EAe9d6DDeb2C67dE14d7!" as `0x${string}`,
         });
 
         const bundlerClient = createSmartAccountClient({
