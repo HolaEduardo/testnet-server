@@ -1,5 +1,7 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { Implementation, toMetaMaskSmartAccount } from '@metamask/smart-accounts-kit';
+import { createSmartAccountClient } from "permissionless";
+import { toSafeSmartAccount } from "permissionless/accounts";
 import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
@@ -162,6 +164,96 @@ export class WalletService {
             publicClient: localPublicClient,
             bundlerClient: localBundlerClient,
             walletClient: localWalletClient,
+            eoaAccount: account,
+            eoaAddress: account.address,
+            smartAccountAddress: finalSmartAccount.address,
+            ethBalance: ethBalance
+        };
+
+        if (!finalSmartAccount.isDeployed) {
+            const allCalls = [
+                {
+                    to: finalSmartAccount.address,
+                    data: '0x' as `0x${string}`,
+                    value: 0n,
+                },
+            ];
+            await this.operationService.sendOperations(connectedWallet, allCalls);
+            this.logger.log('SmartAccount deployed');
+        }
+        if (isMe) {
+            return {
+                soulWallet: account.address,
+                smartAccountAddress: finalSmartAccount.address,
+            };
+        }
+        return connectedWallet;
+    }
+
+    public async userConnectV2(
+      tokenId: string, isMe: boolean = false,
+    ): Promise<ConnectedWallet | any> {
+
+        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
+        const w = await this.walletFromSecret(token, "miapp-v1");
+
+        const account = privateKeyToAccount(w.privateKey as `0x${string}`);
+        const localPublicClient = this._initCreatePublicClient();
+
+        const paymasterClient = createPaymasterClient({
+            transport: http(this.BUNDLER_URL),
+        });
+
+        const localBundlerClient = createBundlerClient({
+            client: localPublicClient,
+            transport: http(this.BUNDLER_URL),
+            chain: baseSepolia,
+            paymaster: paymasterClient,
+        });
+
+        const smartAccount = await toSimpleSmartAccount({
+            client: localPublicClient,
+            owner: account,                       // tu privateKeyToAccount(...)
+            entryPoint: { address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
+            // de tu EntryPoint
+            factoryAddress: FACTORY,
+            index: 0n,
+        });
+        const smartAccountClient = createSmartAccountClient({
+            smartAccount,
+            chain: baseSepolia,
+            bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
+            paymaster: "https://rfhfjvwuth.a.pinggy.link",
+        });
+
+
+        const address = _account.address;
+
+        const code = (await localPublicClient.getCode({
+            address: address,
+        })) as `0x${string}`;
+
+        const isCurrentlyDeployed = code && code !== '0x';
+
+        let finalSmartAccount;
+        if (isCurrentlyDeployed) {
+            finalSmartAccount = await toMetaMaskSmartAccount({
+                client: localPublicClient,
+                implementation: Implementation.Hybrid,
+                address: address,
+                signer: { account: account },
+            });
+        } else {
+            finalSmartAccount = _account;
+        }
+
+        const balance = await localPublicClient.getBalance({ address });
+        const ethBalance = formatEther(balance);
+
+        const connectedWallet: ConnectedWallet = {
+            smartAccount: finalSmartAccount,
+            publicClient: localPublicClient,
+            bundlerClient: localBundlerClient,
             eoaAccount: account,
             eoaAddress: account.address,
             smartAccountAddress: finalSmartAccount.address,
