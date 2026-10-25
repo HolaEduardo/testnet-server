@@ -210,18 +210,21 @@ export class WalletService {
             transport: http("https://nomos.qorum.one/paymaster"),
         });
 
+        const smartAccount = await toSafeSmartAccount({
+            client: publicClient,
+            owners: [account],
+            version: "1.4.1",
+            entryPoint: { address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: "0.7" },
+            // ver nota abajo sobre el módulo 4337
+        });
+
         const bundlerClient = createSmartAccountClient({
+            account: smartAccount,
             client: publicClient,
             bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
             chain: baseSepolia,
             paymaster: paymasterClient,
         });
-
-        const smartAccount = await toSafeSmartAccount({
-            client: publicClient,
-            owners: [account],
-            version: "1.4.1",
-        })
 
         const address = smartAccount.address;
 
