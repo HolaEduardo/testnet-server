@@ -16,9 +16,6 @@ export class PaymasterController {
 
       console.log(entryPoint);
 
-      if (String(entryPoint).toLowerCase() !== String(process.env.ENTRYPOINT_ADDRESS).toLowerCase()) {
-        throw new Error('EntryPoint no soportado');
-      }
       if (Number(BigInt(chainIdHex)) !== Number(process.env.CHAIN_ID)) {
         throw new Error('Cadena no soportada');
       }
