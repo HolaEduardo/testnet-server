@@ -32,7 +32,7 @@ export class PaymasterService {
 
   constructor() {
     this.paymaster = "0xB7781F48e923E557067E873A0fA53B4EdB592fEe" as Hex;
-    this.signer = privateKeyToAccount("0x6793282eAE9cc92fF11bCeec2A777035158e8049" as `0x${string}`);
+    this.signer = privateKeyToAccount("0x03c699566b941e27864add15e954881310e9a436c1a01c7b274b60ec70839e3f" as `0x${string}`);
     this.client = createPublicClient({ transport: http("https://rfhfjvwuth.a.pinggy.link") });
   }
 
