@@ -41,6 +41,7 @@
     "jsonwebtoken": "^9.0.3",
     "node-machine-id": "^1.1.12",
     "patch-package": "^8.0.1",
+    "permissionless": "^0.5.2",
     "snarkjs": "^0.7.6",
     "viem": "^2.55.11"
   },

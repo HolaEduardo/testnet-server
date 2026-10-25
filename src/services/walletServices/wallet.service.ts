@@ -1,7 +1,7 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { Implementation, toMetaMaskSmartAccount } from '@metamask/smart-accounts-kit';
 import { createSmartAccountClient } from "permissionless";
-import { toSafeSmartAccount } from "permissionless/accounts";
+import { toSimple7702SmartAccount, toSmartAccount } from 'viem/account-abstraction';
 import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
@@ -11,6 +11,7 @@ import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.int
 import { OperationService } from '../signingServices/operation.service';
 import { machineId } from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
+import ArtifactsService from '../artifactServices/artifacts.service';
 
 @Injectable()
 export class WalletService {
@@ -22,7 +23,10 @@ export class WalletService {
     constructor(
       @Inject(forwardRef(() => OperationService))
       private readonly operationService: OperationService,
-    ) {}
+      private readonly artifactsService: ArtifactsService,
+    ) {
+
+    }
 
     public async getServerWallet(isMe = false) {
             const id = await machineId();
@@ -192,42 +196,41 @@ export class WalletService {
 
     public async userConnectV2(
       tokenId: string, isMe: boolean = false,
-    ): Promise<ConnectedWallet | any> {
+    ): Promise<any> {
 
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
         const w = await this.walletFromSecret(token, "miapp-v1");
 
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
         const localPublicClient = this._initCreatePublicClient();
+        const artifact = await this.artifactsService.getArtifactByName("EntryPoint");
 
         const paymasterClient = createPaymasterClient({
-            transport: http(this.BUNDLER_URL),
+            transport: http("https://rfhfjvwuth.a.pinggy.link"),
         });
 
         const localBundlerClient = createBundlerClient({
             client: localPublicClient,
-            transport: http(this.BUNDLER_URL),
+            transport: http("https://rfhfjvwuth.a.pinggy.link"),
             chain: baseSepolia,
             paymaster: paymasterClient,
         });
 
-        const smartAccount = await toSimpleSmartAccount({
+        const smartAccount = await toSimple7702SmartAccount({
             client: localPublicClient,
             owner: account,                       // tu privateKeyToAccount(...)
-            entryPoint: { address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
+            entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
             // de tu EntryPoint
-            factoryAddress: FACTORY,
-            index: 0n,
         });
         const smartAccountClient = createSmartAccountClient({
-            smartAccount,
+            account: smartAccount,
             chain: baseSepolia,
             bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
-            paymaster: "https://rfhfjvwuth.a.pinggy.link",
+            paymaster: paymasterClient,
         });
 
 
-        const address = _account.address;
+        const address = smartAccount.address;
 
         const code = (await localPublicClient.getCode({
             address: address,
@@ -244,19 +247,16 @@ export class WalletService {
                 signer: { account: account },
             });
         } else {
-            finalSmartAccount = _account;
+            finalSmartAccount = smartAccount;
         }
 
         const balance = await localPublicClient.getBalance({ address });
         const ethBalance = formatEther(balance);
 
-        const connectedWallet: ConnectedWallet = {
+        const connectedWallet: any = {
             smartAccount: finalSmartAccount,
             publicClient: localPublicClient,
             bundlerClient: localBundlerClient,
-            eoaAccount: account,
-            eoaAddress: account.address,
-            smartAccountAddress: finalSmartAccount.address,
             ethBalance: ethBalance
         };
 
