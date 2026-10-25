@@ -202,22 +202,22 @@ export class WalletService {
         const w = await this.walletFromSecret(token, "miapp-v1");
 
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
-        const localPublicClient = this._initCreatePublicClient();
+        const publicClient = this._initCreatePublicClient();
         const artifact = await this.artifactsService.getArtifactByName("EntryPoint");
 
         const paymasterClient = createPaymasterClient({
             transport: http("https://rfhfjvwuth.a.pinggy.link"),
         });
 
-        const localBundlerClient = createBundlerClient({
-            client: localPublicClient,
+        const bundlerClient = createBundlerClient({
+            client: publicClient,
             transport: http("https://rfhfjvwuth.a.pinggy.link"),
             chain: baseSepolia,
             paymaster: paymasterClient,
         });
 
         const smartAccount = await toSimple7702SmartAccount({
-            client: localPublicClient,
+            client: publicClient,
             owner: account,                       // tu privateKeyToAccount(...)
             entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
             // de tu EntryPoint
@@ -232,38 +232,26 @@ export class WalletService {
 
         const address = smartAccount.address;
 
-        const code = (await localPublicClient.getCode({
+        const code = (await publicClient.getCode({
             address: address,
         })) as `0x${string}`;
 
         const isCurrentlyDeployed = code && code !== '0x';
 
-        let finalSmartAccount;
-        if (isCurrentlyDeployed) {
-            finalSmartAccount = await toMetaMaskSmartAccount({
-                client: localPublicClient,
-                implementation: Implementation.Hybrid,
-                address: address,
-                signer: { account: account },
-            });
-        } else {
-            finalSmartAccount = smartAccount;
-        }
-
-        const balance = await localPublicClient.getBalance({ address });
+        const balance = await publicClient.getBalance({ address });
         const ethBalance = formatEther(balance);
 
         const connectedWallet: any = {
-            smartAccount: finalSmartAccount,
-            publicClient: localPublicClient,
-            bundlerClient: localBundlerClient,
-            ethBalance: ethBalance
+            smartAccount,
+            publicClient,
+            bundlerClient,
+            ethBalance
         };
 
-        if (!finalSmartAccount.isDeployed) {
+        if (!isCurrentlyDeployed) {
             const allCalls = [
                 {
-                    to: finalSmartAccount.address,
+                    to: smartAccount.address,
                     data: '0x' as `0x${string}`,
                     value: 0n,
                 },
@@ -274,7 +262,7 @@ export class WalletService {
         if (isMe) {
             return {
                 soulWallet: account.address,
-                smartAccountAddress: finalSmartAccount.address,
+                smartAccountAddress: smartAccount.address,
             };
         }
         return connectedWallet;
