@@ -23,13 +23,8 @@ export class WalletService {
     ) {}
 
     public async getServerWallet(isMe = false) {
-        if (this.serverWallet === undefined) {
             const id = await machineId();
-            this.serverWallet = await this.userConnect(id, isMe);
-
-            return this.serverWallet;
-        }
-        return this.serverWallet;
+            return  await this.userConnect(id, isMe);
     }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
