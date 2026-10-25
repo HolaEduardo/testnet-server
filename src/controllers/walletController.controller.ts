@@ -39,7 +39,7 @@ export class WalletController {
 
   @Get('me-qorum')
   async me(@Headers('authorization') authHeader: string) {
-    return await this.walletService.userConnectWithEoa(authHeader, true)
+    return await this.walletService.userConnectV2(authHeader, true)
   }
 
   @Post('sign-message')
