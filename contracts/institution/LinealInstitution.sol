@@ -73,13 +73,7 @@ contract LinealInstitution is LinealQorum {
     error InvalidDestBank();
     error InvalidToken();
 
-    /**
-     * @param _tokens Tokens ERC20 habilitados en el banco desde el inicio (puede ir vacío).
-     *                El primero queda registrado como `linealCoin`.
-     * @param _bps    Fee de rewards por transferencia interna (base 10000).
-     */
     constructor(
-        address[] memory _tokens,
         uint256 _bps,
         string memory _institutionName,
         string memory _description,
@@ -101,7 +95,6 @@ contract LinealInstitution is LinealQorum {
     ) {
         institutionName = _institutionName;
         description = _description;
-        linealCoin = _tokens.length > 0 ? _tokens[0] : address(0);
         // La directiva son los humans definidos
         for (uint256 i; i < _humans.length; i++) {
             address h = _humans[i];
@@ -112,7 +105,7 @@ contract LinealInstitution is LinealQorum {
         }
 
         // Banco: esta Institución es su owner. _bps = fee de rewards por transferencia interna.
-        LinealBank bank = new LinealBank(address(this), _tokens, _bps);
+        LinealBank bank = new LinealBank(address(this), _bps);
         institutionBank = address(bank);
 
         // La subcuenta "Rewards" la crea el banco en su constructor: se registra aquí también.

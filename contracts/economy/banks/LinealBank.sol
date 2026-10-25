@@ -93,12 +93,10 @@ contract LinealBank is Ownable, ReentrancyGuard {
 
     /**
      * @param _institutionAddress Dueño del banco.
-     * @param _tokens             Tokens ERC20 habilitados desde el inicio (puede ir vacío).
      * @param _rewardsBps         Fee de rewards por transferencia interna (ej. 100 = 1%).
      */
     constructor(
         address _institutionAddress,
-        address[] memory _tokens,
         uint256 _rewardsBps
     ) Ownable(_institutionAddress) {
         if (_institutionAddress == address(0)) revert Bank_InvalidAddress();
@@ -106,10 +104,6 @@ contract LinealBank is Ownable, ReentrancyGuard {
 
         institutionAddress = _institutionAddress;
         rewardsBps = _rewardsBps;
-
-        for (uint256 i; i < _tokens.length; i++) {
-            _setTokenSupport(_tokens[i], true);
-        }
 
         // Subcuenta de rewards creada junto con el banco
         bytes32 id = _createSubAccount("Rewards");
