@@ -13,7 +13,9 @@ import { machineId } from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
 import ArtifactsService from '../artifactServices/artifacts.service';
 import { toSafeSmartAccount, toSimpleSmartAccount } from 'permissionless/accounts';
-
+import { createPimlicoClient } from "permissionless/clients/pimlico";
+const ENTRYPOINT = "0xB7781F48e923E557067E873A0fA53B4EdB592fEe" as const;
+const ALTO_URL = "https://rfhfjvwuth.a.pinggy.link";
 @Injectable()
 export class WalletService {
     private readonly logger = new Logger(WalletService.name);
@@ -208,6 +210,10 @@ export class WalletService {
 
         const paymasterClient = createPaymasterClient({
             transport: http("https://nomos.qorum.one/paymaster"),
+        });
+        const pimlicoClient = createPimlicoClient({
+            transport: http(ALTO_URL),
+            entryPoint: { address: ENTRYPOINT, version: "0.7" },
         });
 
         const smartAccount = await toSimpleSmartAccount({
