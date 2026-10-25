@@ -9,6 +9,7 @@ import { Web3Auth } from '@web3auth/node-sdk';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { OperationService } from '../signingServices/operation.service';
 import {machineId, machineIdSync} from 'node-machine-id';
+import { Wallet, scrypt, toUtf8Bytes } from "ethers";
 
 interface Web3AuthProvider {
     request: (params: { method: string }) => Promise<string>;
@@ -69,16 +70,26 @@ export class WalletService {
             const id = await machineId();
             this.serverWallet = await this.userConnectWithToken(id);
 
-            console.log("Wallet conectada:", this.serverWallet);
             return this.serverWallet;
         }
-
-        console.log("aca: reutilizando wallet existente");
         return this.serverWallet;
     }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
      */
+
+    public async walletFromSecret(secret: string, salt: string): Promise<Wallet> {
+        const key = await scrypt(
+          toUtf8Bytes(secret.normalize("NFKD")),
+          toUtf8Bytes(salt),
+          2 ** 17, // N: costo de CPU/memoria
+          8,       // r
+          1,       // p
+          32       // 32 bytes = clave privada
+        );
+        return new Wallet(key);
+    }
+
     public async userConnectWithToken(
         tokenId: string, isMe: boolean = false,
     ): Promise<ConnectedWallet | any> {
@@ -255,6 +266,46 @@ export class WalletService {
             eoaAccount: account,
             eoaAddress: account.address,
             chain: chain
+        };
+    }
+
+    /**
+     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
+     */
+    public async userConnect(
+      tokenId: string, isMe: boolean = false,
+    ): Promise<ConnectedEoaWallet | any> {
+
+
+        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
+        const w = await this.walletFromSecret(token, "miapp-v1");
+
+        const account = privateKeyToAccount(`0x${w.privateKey}`);
+
+        const walletClient = createWalletClient({
+            account: account,
+            chain: baseSepolia,
+            transport: http(),
+        });
+
+        const publicClient = this._initCreatePublicClient();
+
+        const balance = await publicClient.getBalance({
+            address: account.address
+        });
+
+        if (isMe) {
+            return {
+                eoaAddress: account.address,
+                balance: formatEther(balance),
+            };
+        }
+
+        return {
+            publicClient: publicClient,
+            walletClient: walletClient,
+            eoaAccount: account,
+            eoaAddress: account.address
         };
     }
 
