@@ -14,6 +14,8 @@ export class PaymasterController {
     try {
       const [userOp, entryPoint, chainIdHex] = body.params ?? [];
 
+      console.log(entryPoint);
+
       if (String(entryPoint).toLowerCase() !== String(process.env.ENTRYPOINT_ADDRESS).toLowerCase()) {
         throw new Error('EntryPoint no soportado');
       }
