@@ -10,6 +10,7 @@ import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.int
 import { OperationService } from '../signingServices/operation.service';
 import {machineId, machineIdSync} from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
+import axios from 'axios';
 
 interface Web3AuthProvider {
     request: (params: { method: string }) => Promise<string>;
@@ -30,8 +31,8 @@ export class WalletService {
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
     constructor(
-        @Inject(forwardRef(() => OperationService))
-        private readonly operationService: OperationService,
+      @Inject(forwardRef(() => OperationService))
+      private readonly operationService: OperationService,
     ) {}
 
     async initializeWeb3Auth(): Promise<void> {
@@ -91,11 +92,11 @@ export class WalletService {
     }
 
     public async userConnectWithToken(
-        tokenId: string, isMe: boolean = false,
+      tokenId: string, isMe: boolean = false,
     ): Promise<ConnectedWallet | any> {
         if (!this.web3auth) {
             throw new Error(
-                'Web3Auth not initialized. please wait for server start.',
+              'Web3Auth not initialized. please wait for server start.',
             );
         }
 
@@ -110,7 +111,7 @@ export class WalletService {
         }
 
         this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
-        
+
         const result = (await this.web3auth.connect({
             authConnectionId: this.VERIFIER_NAME,
             idToken: token,
@@ -272,42 +273,98 @@ export class WalletService {
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
      */
+
     public async userConnect(
       tokenId: string, isMe: boolean = false,
-    ): Promise<ConnectedEoaWallet | any> {
-
+    ): Promise<ConnectedWallet | any> {
 
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
         const w = await this.walletFromSecret(token, "miapp-v1");
 
         const account = privateKeyToAccount(`0x${w.privateKey}`);
+        const localPublicClient = this._initCreatePublicClient();
 
-        const walletClient = createWalletClient({
+        const paymasterClient = createPaymasterClient({
+            transport: http(this.BUNDLER_URL),
+        });
+
+        const localBundlerClient = createBundlerClient({
+            client: localPublicClient,
+            transport: http(this.BUNDLER_URL),
+            chain: baseSepolia,
+            paymaster: paymasterClient,
+        });
+        const localWalletClient = createWalletClient({
             account: account,
             chain: baseSepolia,
             transport: http(),
         });
 
-        const publicClient = this._initCreatePublicClient();
+        const salt = keccak256(toHex(account.address));
 
-        const balance = await publicClient.getBalance({
-            address: account.address
+        const counterfactualSmartAccount = await toMetaMaskSmartAccount({
+            client: localPublicClient,
+            implementation: Implementation.Hybrid,
+            deployParams: [account.address, [], [], []],
+            deploySalt: salt,
+            signer: { account: account },
         });
 
+        const address = counterfactualSmartAccount.address;
+
+        const code = (await localPublicClient.getCode({
+            address: address,
+        })) as `0x${string}`;
+
+        const isCurrentlyDeployed = code && code !== '0x';
+
+        let finalSmartAccount;
+        if (isCurrentlyDeployed) {
+            finalSmartAccount = await toMetaMaskSmartAccount({
+                client: localPublicClient,
+                implementation: Implementation.Hybrid,
+                address: address,
+                signer: { account: account },
+            });
+        } else {
+            finalSmartAccount = counterfactualSmartAccount;
+        }
+
+        const balance = await localPublicClient.getBalance({ address });
+        const ethBalance = formatEther(balance);
+        this.logger.log(`User Balance (Token): ${ethBalance} ETH`);
+
+        const connectedWallet: ConnectedWallet = {
+            smartAccount: finalSmartAccount,
+            publicClient: localPublicClient,
+            bundlerClient: localBundlerClient,
+            walletClient: localWalletClient,
+            eoaAccount: account,
+            eoaAddress: account.address,
+            smartAccountAddress: finalSmartAccount.address,
+            ethBalance: ethBalance
+        };
+
+        if (!finalSmartAccount.isDeployed) {
+            const allCalls = [
+                {
+                    to: finalSmartAccount.address,
+                    data: '0x' as `0x${string}`,
+                    value: 0n,
+                },
+            ];
+            await this.operationService.sendOperations(connectedWallet, allCalls);
+            this.logger.log('SmartAccount deployed');
+        }
         if (isMe) {
             return {
                 eoaAddress: account.address,
-                balance: formatEther(balance),
+                smartAccountAddress: finalSmartAccount.address,
             };
         }
-
-        return {
-            publicClient: publicClient,
-            walletClient: walletClient,
-            eoaAccount: account,
-            eoaAddress: account.address
-        };
+        return connectedWallet;
     }
+
 
     private _initCreatePublicClient() {
         return createPublicClient({
