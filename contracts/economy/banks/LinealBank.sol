@@ -5,21 +5,23 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "../token/LinealToken.sol";
 
 /**
- * @title LinealQorumBank
+ * @title LinealBank
  * @author NeoQuor - Lineal Qorum Protocol
  * @notice Custodia de un token ERC20 por subcuentas para una Institución.
  * Cada transferencia interna paga un fee (en bps) que se acredita a la subcuenta de rewards.
  * Las cuentas personales de ciudadanos solo pueden ser movidas por su dueño.
  */
-contract LinealQorumBank is Ownable, ReentrancyGuard {
+contract LinealBank is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant BPS_DENOMINATOR = 10000;
 
     // Institución dueña de este banco
     address public immutable institutionAddress;
+    LinealToken public immutable qorumTokenAddress;
 
     // Token ERC20 que custodia este banco
     IERC20 public immutable token;
@@ -99,6 +101,7 @@ contract LinealQorumBank is Ownable, ReentrancyGuard {
         bytes32 id = _createSubAccount("Rewards");
         rewardsAccountId = id;
         emit RewardsAccountSet(id);
+
     }
 
     // ───────────── Creación de cuentas ─────────────

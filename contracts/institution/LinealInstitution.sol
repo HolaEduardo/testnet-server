@@ -2,7 +2,7 @@
 pragma solidity ^0.8.30;
 
 import "../governance/LinealQorum.sol";
-import "../economy/banks/LinealQorumBank.sol";
+import "../economy/banks/LinealBank.sol";
 import "../economy/token/LinealToken.sol";
 import "../institution/LinealTender.sol";
 import "../institution/LinealCitizens.sol"; // ajusta la ruta a donde esté tu archivo
@@ -94,7 +94,7 @@ contract LinealInstitution is LinealQorum {
         }
 
         // Banco: esta Institución es su owner. _bps = fee de rewards por transferencia interna.
-        LinealQorumBank bank = new LinealQorumBank(address(this), _tokenAddress, _bps);
+        LinealBank bank = new LinealBank(address(this), _tokenAddress, _bps);
         institutionBank = address(bank);
 
         // La subcuenta "Rewards" la crea el banco en su constructor: se registra aquí también.
@@ -141,7 +141,7 @@ contract LinealInstitution is LinealQorum {
         bytes32 txHash = _computeActionHash("createSubAccount", abi.encode(accountName));
         if (!confirm(txHash, "createSubAccount")) return;
 
-        bytes32 id = LinealQorumBank(institutionBank).createSubAccount(accountName);
+        bytes32 id = LinealBank(institutionBank).createSubAccount(accountName);
         activeSubAccounts[id] = true;
         subAccountIds.push(id);
         emit SubAccountCreated(id, accountName);
@@ -162,7 +162,7 @@ contract LinealInstitution is LinealQorum {
         );
         if (!confirm(txHash, "moveFundsToSubAccount")) return;
 
-        LinealQorumBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
+        LinealBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
         emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
     }
 
@@ -192,7 +192,7 @@ contract LinealInstitution is LinealQorum {
         );
         if (!confirm(txHash, "moveFundsToBank")) return;
 
-        LinealQorumBank(institutionBank).transferToBank(fromAccount, destBank, toAccount, amount);
+        LinealBank(institutionBank).transferToBank(fromAccount, destBank, toAccount, amount);
         emit FundsMovedToBank(fromAccount, destBank, toAccount, amount);
     }
 
@@ -211,7 +211,7 @@ contract LinealInstitution is LinealQorum {
         );
         if (!confirm(txHash, "releaseFromBank")) return;
 
-        LinealQorumBank(institutionBank).release(accountId, to, amount, reason);
+        LinealBank(institutionBank).release(accountId, to, amount, reason);
     }
 
     // ───────────── Licitaciones (LinealTenders) ─────────────
@@ -235,7 +235,7 @@ contract LinealInstitution is LinealQorum {
         }
 
         // 1. Crear la subcuenta de la licitación en el banco
-        bytes32 id = LinealQorumBank(institutionBank).createSubAccount(title);
+        bytes32 id = LinealBank(institutionBank).createSubAccount(title);
         activeSubAccounts[id] = true;
         subAccountIds.push(id);
 
@@ -273,7 +273,7 @@ contract LinealInstitution is LinealQorum {
 
         // 1. Crear la subcuenta del ciudadano en el banco
 // antes: createSubAccount(username)
-        bytes32 id = LinealQorumBank(institutionBank).createCitizenAccount(username);
+        bytes32 id = LinealBank(institutionBank).createCitizenAccount(username);
         activeSubAccounts[id] = true;
         subAccountIds.push(id);
 
@@ -339,6 +339,6 @@ contract LinealInstitution is LinealQorum {
     }
 
     function getRewardsAccountId() external view returns (bytes32) {
-        return LinealQorumBank(institutionBank).rewardsAccountId();
+        return LinealBank(institutionBank).rewardsAccountId();
     }
 }

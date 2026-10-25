@@ -7,7 +7,7 @@ import "../../governance/LinealQorum.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 
 /**
- * @title LinealCoin - NeoQuor
+ * @title LinealToken - NeoQuor
  * @notice Stablecoin regulada respaldada 1:1 moneda FIAT
  *
  * CUMPLIMIENTO REGULATORIO Y COMPLIANCE:
@@ -18,8 +18,11 @@ import "@openzeppelin/contracts/access/Ownable.sol";
  * - Recuperación de fondos por fraude comprobado u orden judicial
  * - Trazabilidad y auditoría on-chain (MintRecord / BurnRecord)
  */
-contract LinealToken is ERC20, Ownable, Pausable {
+contract LinealToken is ERC20, LinealQorum, Pausable {
     address public reserveBank;
+    address public linealLiquidityAddress;
+
+    bool public seedLaunched;
 
     // === COMPLIANCE & REGULATORY ===
 
@@ -44,7 +47,6 @@ contract LinealToken is ERC20, Ownable, Pausable {
     struct MintRecord {
         address to;
         uint256 amount;
-        bytes32 depositReference;
         uint256 timestamp;
         address authorizedBy;
     }
@@ -52,7 +54,6 @@ contract LinealToken is ERC20, Ownable, Pausable {
     struct BurnRecord {
         address from;
         uint256 amount;
-        bytes32 withdrawalReference;
         uint256 timestamp;
         address authorizedBy;
     }
@@ -62,21 +63,29 @@ contract LinealToken is ERC20, Ownable, Pausable {
 
     // === EVENTS ===
 
-    event Minted(address indexed to, uint256 amount, bytes32 indexed depositReference, address indexed authorizedBy, uint256 timestamp);
-    event Burned(address indexed from, uint256 amount, bytes32 indexed withdrawalReference, address indexed authorizedBy, uint256 timestamp);
+    event Minted(address indexed to, uint256 amount, address indexed authorizedBy, uint256 timestamp);
+    event Burned(address indexed from, uint256 amount,address indexed authorizedBy, uint256 timestamp);
     event ReserveBankSet(address indexed newReserveBank);
     event AddressWhitelisted(address indexed account, bool status);
     event AddressBlacklisted(address indexed account, bool status);
     event DailyLimitsUpdated(uint256 transferLimit, uint256 mintLimit, uint256 burnLimit);
     event FundsRecovered(address indexed from, address indexed to, uint256 amount, string reason);
 
+
     constructor(
         string memory name,
-        string memory symbol
-    )
-    ERC20(name, symbol)
-    Ownable(msg.sender)
-    {}
+        string memory symbol,
+        address[] memory _machines,
+        address[] memory _institutions,
+        address[] memory _humans,
+        uint256 _requiredMachines,
+        uint256 _requiredInstitutions,
+        uint256 _requiredHumans,
+        uint256 _recoveryQuorum
+    ) LinealQorum(_machines, _requiredMachines, _institutions, _requiredInstitutions, _humans, _requiredHumans, _recoveryQuorum)
+    ERC20(name, symbol) {
+
+    }
 
     // === MODIFIERS ===
 
@@ -92,62 +101,66 @@ contract LinealToken is ERC20, Ownable, Pausable {
 
     // === EMERGENCY CONTROLS ===
 
-    function pause() external onlyOwner {
-
-            _pause();
+    function pause() external onlyQorum {
+        _pause();
     }
 
-    function unpause() external onlyOwner {
-
-            _unpause();
+    function unpause() external onlyQorum {
+        _unpause();
     }
 
     // === COMPLIANCE MANAGEMENT ===
 
-    function setWhitelist(address account, bool status) external onlyOwner {
+    function setWhitelist(address account, bool status) external onlyServers {
 
-            isWhitelisted[account] = status;
-            emit AddressWhitelisted(account, status);
+        isWhitelisted[account] = status;
+        emit AddressWhitelisted(account, status);
     }
 
-    function setBlacklist(address account, bool status) external onlyOwner {
+    function setBlacklist(address account, bool status) external onlyServers {
 
-            isBlacklisted[account] = status;
-            emit AddressBlacklisted(account, status);
+        isBlacklisted[account] = status;
+        emit AddressBlacklisted(account, status);
+    }
+
+    function launchSeed(address _linealLiquidity) external onlyServers {
+        isWhitelisted[_linealLiquidity] = true;
+        _mint(_linealLiquidity, 19900 * 1e18);
+        emit AddressWhitelisted(_linealLiquidity, true);
     }
 
     function setDailyLimits(
         uint256 _transferLimit,
         uint256 _mintLimit,
         uint256 _burnLimit
-    ) external onlyOwner {
+    ) external onlyServers {
 
-            dailyTransferLimit = _transferLimit;
-            dailyMintLimit = _mintLimit;
-            dailyBurnLimit = _burnLimit;
-            emit DailyLimitsUpdated(_transferLimit, _mintLimit, _burnLimit);
+        dailyTransferLimit = _transferLimit;
+        dailyMintLimit = _mintLimit;
+        dailyBurnLimit = _burnLimit;
+        emit DailyLimitsUpdated(_transferLimit, _mintLimit, _burnLimit);
     }
 
     // === RESERVE BANK MANAGEMENT ===
 
-    function setReserveBank(address _reserveBank) external onlyOwner {
+    function setReserveBank(address _reserveBank) external onlyServers {
         require(reserveBank == address(0), "CLP: Reserve bank already set");
         require(_reserveBank != address(0), "CLP: Invalid reserve bank address");
 
 
-            reserveBank = _reserveBank;
-            isWhitelisted[_reserveBank] = true;
-            emit ReserveBankSet(_reserveBank);
+        reserveBank = _reserveBank;
+        isWhitelisted[_reserveBank] = true;
+        emit ReserveBankSet(_reserveBank);
     }
 
     // === MINT & BURN (BACKED BY FIAT) ===
 
     function mint(
         address to,
-        uint256 amount,
-        bytes32 depositReference
-    ) external onlyOwner whenNotPaused onlyWhitelisted(to) notBlacklisted(to) {
+        uint256 amount
+    ) external whenNotPaused onlyWhitelisted(to) notBlacklisted(to) {
         require(reserveBank != address(0), "CLP: Bank not linked");
+        require(msg.sender == linealLiquidityAddress, "CLP: Sender is not Authorized Bank");
         require(to != address(0), "CLP: Invalid recipient");
         require(amount > 0, "CLP: Amount must be > 0");
 
@@ -159,26 +172,25 @@ contract LinealToken is ERC20, Ownable, Pausable {
         }
         require(volume.minted + amount <= dailyMintLimit, "CLP: Daily mint limit exceeded");
 
-            volume.minted += amount;
+        volume.minted += amount;
 
-            mintHistory.push(MintRecord({
-                to: to,
-                amount: amount,
-                depositReference: depositReference,
-                timestamp: block.timestamp,
-                authorizedBy: msg.sender
-            }));
+        mintHistory.push(MintRecord({
+            to: to,
+            amount: amount,
+            timestamp: block.timestamp,
+            authorizedBy: msg.sender
+        }));
 
-            _mint(to, amount);
-            emit Minted(to, amount, depositReference, msg.sender, block.timestamp);
+        _mint(to, amount);
+        emit Minted(to, amount, msg.sender, block.timestamp);
     }
 
     function burn(
         address from,
-        uint256 amount,
-        bytes32 withdrawalReference
-    ) external onlyOwner whenNotPaused notBlacklisted(from) {
+        uint256 amount
+    ) external whenNotPaused notBlacklisted(from) {
         require(reserveBank != address(0), "CLP: Reserve bank not set");
+        require(msg.sender == linealLiquidityAddress, "CLP: Sender is not Authorized Bank");
         require(from != address(0), "CLP: Invalid address");
         require(amount > 0, "CLP: Amount must be > 0");
         require(balanceOf(from) >= amount, "CLP: Insufficient balance");
@@ -196,13 +208,12 @@ contract LinealToken is ERC20, Ownable, Pausable {
         burnHistory.push(BurnRecord({
             from: from,
             amount: amount,
-            withdrawalReference: withdrawalReference,
             timestamp: block.timestamp,
             authorizedBy: msg.sender
         }));
 
         _burn(from, amount);
-        emit Burned(from, amount, withdrawalReference, msg.sender, block.timestamp);
+        emit Burned(from, amount, msg.sender, block.timestamp);
     }
 
     // === FRAUD RECOVERY ===
@@ -212,8 +223,9 @@ contract LinealToken is ERC20, Ownable, Pausable {
         address to,
         uint256 amount,
         string memory reason
-    ) external onlyOwner whenNotPaused {
+    ) external whenNotPaused {
         require(from != address(0) && to != address(0), "CLP: Invalid addresses");
+        require(msg.sender == reserveBank, "CLP: Sender is not Authorized Bank");
         require(amount > 0 && balanceOf(from) >= amount, "CLP: Invalid amount");
         require(isWhitelisted[to], "CLP: Recipient must be whitelisted");
         _transfer(from, to, amount);

@@ -30,26 +30,18 @@ contract LinealRewardsRouter is LinealQorum, ReentrancyGuard {
     event ProductSenderRevoked(address indexed sender);
     
     constructor(
-        address[] memory _signers,
-        uint256 _required,
-        address _guardian,
-        address _zkVerifier,
-        address _incomeTokenAddress,
-        address payable _paymentRouterAddress // <--- CORRECCIÓN 1: Se requiere 'address payable'
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {
+        address _incomeTokenAddress
+    )  {
         
         INCOME_TOKEN = IIncomeToken(_incomeTokenAddress);
         // CORRECCIÓN 2: El tipo de dirección 'address payable' permite la conversión al tipo de contrato
-        paymentRouter = LinealPayMaster(_paymentRouterAddress);
     }
 
     /**
      * @notice Permite a un contrato de producto enviar tarifas y dispara la distribución.
      * @param amount La cantidad de INCOME_TOKEN a distribuir.
      */
-    function collectAndRouteFees(uint256 amount) public nonReentrant {
-        require(isProductSender[msg.sender], "FeeSplitter: Unauthorized product");
-        
+    function collectAndRouteFees(uint256 amount, address paymentRouterAddress) public nonReentrant {
         // 1. Transferir los tokens al FeeSplitter desde el contrato de producto
         // Asume que el contrato que llama ya tiene los tokens y otorga allowance
         // bool success = INCOME_TOKEN.transfer(msg.sender, address(this), amount);
@@ -60,35 +52,12 @@ contract LinealRewardsRouter is LinealQorum, ReentrancyGuard {
         // 2. Ejecutar la distribución a través del PaymentRouter
         // Transferir los tokens al PaymentRouter. 
         // Nota: Si la transferencia falla aquí, se revertirá toda la transacción.
-        INCOME_TOKEN.transfer(address(paymentRouter), amount);
+        INCOME_TOKEN.transfer(address(paymentRouterAddress), amount);
         
         // 3. Llamar a la función de distribución en el PaymentRouter
         // Asumimos que el FeeSplitter tiene el DEFAULT_ADMIN_ROLE del PaymentRouter
         paymentRouter.distributeRevenue(amount); 
         
         emit FeesCollected(msg.sender, amount);
-    }
-
-    /**
-     * @notice Función CRÍTICA que el VAULTFACTORY llama para dar permisos a un nuevo Vault.
-     * @param _sender Dirección del nuevo contrato Vault.
-     */
-    function grantProductSenderRole(address _sender) public onlySigner {
-        bytes32 txHash = keccak256(abi.encodePacked("grantProductSenderRole", _sender, actionNonce["grantProductSenderRole"]));
-        if (_confirmAction(txHash, "grantProductSenderRole")) {
-            isProductSender[_sender] = true;
-            emit ProductSenderAdded(_sender);
-        }
-    }
-
-    /**
-     * @notice Revoca los permisos de un producto para enviar tarifas.
-     */
-    function revokeProductSenderRole(address _sender) public onlySigner {
-        bytes32 txHash = keccak256(abi.encodePacked("revokeProductSenderRole", _sender, actionNonce["revokeProductSenderRole"]));
-        if (_confirmAction(txHash, "revokeProductSenderRole")) {
-            isProductSender[_sender] = false;
-            emit ProductSenderRevoked(_sender);
-        }
     }
 }
