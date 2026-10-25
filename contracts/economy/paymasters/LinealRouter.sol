@@ -3,8 +3,8 @@ pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../../governance/LinealQorum.sol";
-import "../../economy/Interfaces/IQorumsToken.sol";
-import "../../economy/Interfaces/IIncomeToken.sol";
+import "../../economy/interfaces/IQorumsToken.sol";
+import "../../economy/interfaces/IIncomeToken.sol";
 
 /**
  * @title PaymentRouter

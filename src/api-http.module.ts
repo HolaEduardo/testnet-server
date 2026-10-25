@@ -12,18 +12,22 @@ import { MessageSignerService } from './services/signingServices/messageSigner.s
 import {InstitutionalController} from "./controllers/operationController.controller";
 import { LinealInstitutionalService } from './services/institutionalServices/linealInstitutional.service';
 import { DeployContractService } from './services/deployService/deploy-contract.service';
+import { PaymasterController } from './controllers/paymaster.controller';
+import { PaymasterService } from './services/walletServices/paymaster.service';
 
 @Module({
   imports: [],
   controllers: [
     DeployController,
       WalletController,
-    InstitutionalController
+    InstitutionalController,
+    PaymasterController
   ],
   providers: [
     WalletService,
     LinealInstitutionalService,
     CallsService,
+    PaymasterService,
     ArtifactsService,
     SignerService,
       IdentityService,
