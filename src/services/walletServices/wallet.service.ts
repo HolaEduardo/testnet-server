@@ -53,7 +53,6 @@ export class WalletService {
             this.logger.log('Wallet initialized');
             this.logger.log('Connecting to Web3Auth wallet provider...');
             this.logger.log('Server Wallet Connection Established');
-            this.serverWallet = await this.getServerWallet();
         } catch (error) {
             this.logger.error(`Failed to initialize Web3Auth: ${error.message}`);
             if (error.stack) this.logger.debug(error.stack);
@@ -64,15 +63,18 @@ export class WalletService {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
+
     public async getServerWallet() {
         if (this.serverWallet === undefined) {
-            let id = await machineId();
-            this.serverWallet =  await this.userConnectWithToken(id);
-            return this.serverWallet;
-        } else {
-            console.log("aca");
+            const id = await machineId();
+            this.serverWallet = await this.userConnectWithToken(id);
+
+            console.log("Wallet conectada:", this.serverWallet);
             return this.serverWallet;
         }
+
+        console.log("aca: reutilizando wallet existente");
+        return this.serverWallet;
     }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
