@@ -15,7 +15,7 @@ export interface IQorumsToken$Type {
   readonly deployedLinkReferences: {};
   readonly immutableReferences: {};
   readonly inputSourceName: "project/contracts/economy/Interfaces/IQorumsToken.sol";
-  readonly buildInfoId: "solc-0_8_30-b38dcd5c0b9752a071a729abd3fd5934cee343ec";
+  readonly buildInfoId: "solc-0_8_30-58fc6f340ddb5417aaf116455e9b495fffa4ec6b";
 };
 
 import "hardhat/types/artifacts";

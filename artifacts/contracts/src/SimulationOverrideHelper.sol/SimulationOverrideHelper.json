@@ -1,0 +1,13 @@
+{
+  "_format": "hh3-artifact-1",
+  "contractName": "SimulationOverrideHelper",
+  "sourceName": "contracts/src/SimulationOverrideHelper.sol",
+  "abi": [],
+  "bytecode": "0x6080806040523460175760399081601c823930815050f35b5f80fdfe5f80fdfea26469706673582212209ba5210e59374bdf5047259fe9a2243c1d9c0f7b239b144474b0a4577ce8599064736f6c634300081e0033",
+  "deployedBytecode": "0x5f80fdfea26469706673582212209ba5210e59374bdf5047259fe9a2243c1d9c0f7b239b144474b0a4577ce8599064736f6c634300081e0033",
+  "linkReferences": {},
+  "deployedLinkReferences": {},
+  "immutableReferences": {},
+  "inputSourceName": "project/contracts/src/SimulationOverrideHelper.sol",
+  "buildInfoId": "solc-0_8_30-58fc6f340ddb5417aaf116455e9b495fffa4ec6b"
+}
