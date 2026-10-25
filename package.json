@@ -64,6 +64,5 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@types/express": "^5.0.6"
-  },
-  "type": "module"
+  }
 }

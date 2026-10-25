@@ -19,7 +19,8 @@ const CONTRACT_FOLDERS: Record<string, string> = {
   LinealGenesis: 'kernel',
   LinealInstitution: 'institution',
   LinealToken: 'economy/token',
-  LinealEconomy: 'kernel'
+  LinealEconomy: 'kernel',
+  EntryPoint: 'src/v07'
 };
 
 @Injectable()
