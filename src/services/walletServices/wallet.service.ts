@@ -222,13 +222,6 @@ export class WalletService {
             entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
             // de tu EntryPoint
         });
-        const smartAccountClient = createSmartAccountClient({
-            account: smartAccount,
-            chain: baseSepolia,
-            bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
-            paymaster: paymasterClient,
-        });
-
 
         const address = smartAccount.address;
 
@@ -245,7 +238,6 @@ export class WalletService {
             smartAccount,
             publicClient,
             bundlerClient,
-            ethBalance
         };
 
         if (!isCurrentlyDeployed) {
