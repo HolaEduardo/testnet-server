@@ -11,13 +11,14 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 /**
  * @title LinealInstitution - NeoQuor
  * @notice Contrato estándar que representa a una Institución/Corporación en el ecosistema.
+ *         Su banco custodia varios tokens ERC20; los tokens habilitados se gestionan por quórum.
  */
 contract LinealInstitution is LinealQorum {
 
     string public institutionName;
     string public description;
     address public linealIdentity;
-    address public linealCoin;
+    address public linealCoin; // token principal (el primero de la lista inicial), por compatibilidad
     address public institutionBank;
     address public institutionTender;
     address public stableCoin;
@@ -32,13 +33,27 @@ contract LinealInstitution is LinealQorum {
     event RewardsAccountCreated(bytes32 indexed accountId);
     event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
-    event FundsMovedToSubAccount(bytes32 indexed fromAccount, bytes32 indexed toAccount, uint256 amount);
+    event FundsMovedToSubAccount(
+        bytes32 indexed fromAccount,
+        bytes32 indexed toAccount,
+        address indexed token,
+        uint256 amount
+    );
     event FundsMovedToBank(
         bytes32 indexed fromAccount,
         address indexed destBank,
         bytes32 indexed toAccount,
+        address token,
         uint256 amount
     );
+    event FundsReleased(
+        bytes32 indexed accountId,
+        address indexed to,
+        address indexed token,
+        uint256 amount,
+        bytes32 reason
+    );
+    event TokenSupportSet(address indexed token, bool supported);
     event BankLinked(address indexed bankAddress);
     event TendersLinked(address indexed tendersAddress);
     event IdentityLinked(address indexed identityAddress);
@@ -56,9 +71,15 @@ contract LinealInstitution is LinealQorum {
     error TendersNotLinked();
     error InvalidSubAccount();
     error InvalidDestBank();
+    error InvalidToken();
 
+    /**
+     * @param _tokens Tokens ERC20 habilitados en el banco desde el inicio (puede ir vacío).
+     *                El primero queda registrado como `linealCoin`.
+     * @param _bps    Fee de rewards por transferencia interna (base 10000).
+     */
     constructor(
-        address _tokenAddress,
+        address[] memory _tokens,
         uint256 _bps,
         string memory _institutionName,
         string memory _description,
@@ -80,7 +101,7 @@ contract LinealInstitution is LinealQorum {
     ) {
         institutionName = _institutionName;
         description = _description;
-        linealCoin = _tokenAddress;
+        linealCoin = _tokens.length > 0 ? _tokens[0] : address(0);
         // La directiva son los humans definidos
         for (uint256 i; i < _humans.length; i++) {
             address h = _humans[i];
@@ -91,12 +112,12 @@ contract LinealInstitution is LinealQorum {
         }
 
         // Banco: esta Institución es su owner. _bps = fee de rewards por transferencia interna.
-        LinealBank bank = new LinealBank(address(this), _tokenAddress, _bps);
+        LinealBank bank = new LinealBank(address(this), _tokens, _bps);
         institutionBank = address(bank);
 
         // La subcuenta "Rewards" la crea el banco en su constructor: se registra aquí también.
         bytes32 rewardsId = bank.rewardsAccountId();
-        rewardsAccountId = rewardsId;          // <- nuevo
+        rewardsAccountId = rewardsId;
         activeSubAccounts[rewardsId] = true;
         subAccountIds.push(rewardsId);
         // Cuenta propia de la institución
@@ -118,6 +139,23 @@ contract LinealInstitution is LinealQorum {
         emit TendersLinked(institutionTender);
     }
 
+    // ───────────── Tokens soportados por el banco ─────────────
+
+    /**
+     * @notice Habilita o deshabilita depósitos de un token en el banco. Requiere quórum.
+     * @dev Deshabilitar no bloquea retiros ni transferencias de saldos existentes.
+     */
+    function setTokenSupport(address token, bool supported) external onlyQorum {
+        if (institutionBank == address(0)) revert BankNotLinked();
+        if (token == address(0)) revert InvalidToken();
+
+        bytes32 txHash = _computeActionHash("setTokenSupport", abi.encode(token, supported));
+        if (!confirm(txHash, "setTokenSupport")) return;
+
+        LinealBank(institutionBank).setTokenSupport(token, supported);
+        emit TokenSupportSet(token, supported);
+    }
+
     /**
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.
@@ -134,9 +172,13 @@ contract LinealInstitution is LinealQorum {
         emit SubAccountCreated(id, accountName);
     }
 
+    /**
+     * @notice Mueve un token entre dos subcuentas del banco de esta Institución. Requiere quórum.
+     */
     function moveFundsToSubAccount(
         bytes32 fromAccount,
         bytes32 toAccount,
+        address token,
         uint256 amount
     ) external onlyQorum {
         if (institutionBank == address(0)) revert BankNotLinked();
@@ -145,28 +187,30 @@ contract LinealInstitution is LinealQorum {
 
         bytes32 txHash = _computeActionHash(
             "moveFundsToSubAccount",
-            abi.encode(fromAccount, toAccount, amount)
+            abi.encode(fromAccount, toAccount, token, amount)
         );
         if (!confirm(txHash, "moveFundsToSubAccount")) return;
 
-        LinealBank(institutionBank).internalTransfer(fromAccount, toAccount, amount);
-        emit FundsMovedToSubAccount(fromAccount, toAccount, amount);
+        LinealBank(institutionBank).internalTransfer(fromAccount, toAccount, token, amount);
+        emit FundsMovedToSubAccount(fromAccount, toAccount, token, amount);
     }
 
     /**
-     * @notice Envía fondos de una subcuenta del banco de esta Institución a una subcuenta
+     * @notice Envía un token de una subcuenta del banco de esta Institución a una subcuenta
      *         del banco de OTRA institución. Requiere quórum de signers.
-     * @dev El banco destino debe custodiar el mismo token (lo valida el banco).
+     * @dev El banco destino debe tener habilitado ese token (lo valida el banco).
      *      `toAccount` pertenece al banco destino, por eso no se valida contra `activeSubAccounts`.
      * @param fromAccount Subcuenta de origen en el banco de esta Institución.
-     * @param destBank    Dirección del LinealQorumBank destino.
+     * @param destBank    Dirección del LinealBank destino.
      * @param toAccount   Subcuenta de destino en `destBank`.
+     * @param token       Token a enviar.
      * @param amount      Monto bruto a debitar (el banco descuenta el fee de rewards).
      */
     function moveFundsToBank(
         bytes32 fromAccount,
         address destBank,
         bytes32 toAccount,
+        address token,
         uint256 amount
     ) external onlyQorum {
         if (institutionBank == address(0)) revert BankNotLinked();
@@ -175,16 +219,20 @@ contract LinealInstitution is LinealQorum {
 
         bytes32 txHash = _computeActionHash(
             "moveFundsToBank",
-            abi.encode(fromAccount, destBank, toAccount, amount)
+            abi.encode(fromAccount, destBank, toAccount, token, amount)
         );
         if (!confirm(txHash, "moveFundsToBank")) return;
 
-        LinealBank(institutionBank).transferToBank(fromAccount, destBank, toAccount, amount);
-        emit FundsMovedToBank(fromAccount, destBank, toAccount, amount);
+        LinealBank(institutionBank).transferToBank(fromAccount, destBank, toAccount, token, amount);
+        emit FundsMovedToBank(fromAccount, destBank, toAccount, token, amount);
     }
 
+    /**
+     * @notice Libera un token de una subcuenta del banco hacia una dirección externa. Requiere quórum.
+     */
     function releaseFromBank(
         bytes32 accountId,
+        address token,
         address payable to,
         uint256 amount,
         bytes32 reason
@@ -194,11 +242,12 @@ contract LinealInstitution is LinealQorum {
 
         bytes32 txHash = _computeActionHash(
             "releaseFromBank",
-            abi.encode(accountId, to, amount, reason)
+            abi.encode(accountId, token, to, amount, reason)
         );
         if (!confirm(txHash, "releaseFromBank")) return;
 
-        LinealBank(institutionBank).release(accountId, to, amount, reason);
+        LinealBank(institutionBank).release(accountId, token, to, amount, reason);
+        emit FundsReleased(accountId, to, token, amount, reason);
     }
 
     // ───────────── Licitaciones (LinealTenders) ─────────────
@@ -317,6 +366,8 @@ contract LinealInstitution is LinealQorum {
         emit DescriptionUpdated(newDescription);
     }
 
+    // ───────────── Vistas ─────────────
+
     /**
      * @notice Devuelve todas las subcuentas creadas por esta Institución.
      */
@@ -347,5 +398,23 @@ contract LinealInstitution is LinealQorum {
 
     function getRewardsAccountId() external view returns (bytes32) {
         return LinealBank(institutionBank).rewardsAccountId();
+    }
+
+    /**
+     * @notice Tokens registrados en el banco (habilitados o no; ver `supportedToken` en el banco).
+     */
+    function getBankTokens() external view returns (address[] memory) {
+        return LinealBank(institutionBank).tokenList();
+    }
+
+    /**
+     * @notice Saldos de una subcuenta en todos los tokens registrados del banco.
+     */
+    function getAccountBalances(bytes32 accountId)
+    external
+    view
+    returns (address[] memory tokens, uint256[] memory balances)
+    {
+        return LinealBank(institutionBank).accountBalancesAll(accountId);
     }
 }
