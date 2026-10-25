@@ -7,6 +7,7 @@ import "../token/LinealToken.sol";
 import "../paymasters/LinealRouter.sol";
 import "./LinealMilestones.sol";
 import "./LinealDex.sol";
+import "./LinealPreSeed.sol";
 
 /**
  * @title Lineal Liquidity by Lineal Qorum Protocol
@@ -75,6 +76,11 @@ contract LinealLiquidity is LinealQorum, Pausable {
         isSeedLaunched = true;
     }
 
+    function withdrawUnsoldTokens(address _linealPreSeed) external onlyServers {
+        bytes32 txHash = _computeActionHash("withdrawUnsoldTokens", abi.encode(_linealPreSeed));
+        if (!confirmServers(txHash, "withdrawUnsoldTokens")) return;
+        LinealPreSeed(_linealPreSeed).withdrawUnsoldTokens(address(this));
+    }
     // --- LÓGICA CENTRAL LCL/IDP (CALCULADORA) ---
 
     /**

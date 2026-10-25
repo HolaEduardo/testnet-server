@@ -89,14 +89,15 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
 
     constructor(
         address _paymentToken,
-        address _linealBank,
+        address _linealLiquidity,
+        address _saleToken,
         uint256 _rate,
         uint256 _softCap,
         uint256 _hardCap,
         uint256 _startTime,
         uint256 _endTime,
         uint256 _minContribution
-    ) Ownable(_linealBank) {
+    ) Ownable(_linealLiquidity) {
         if (
             _paymentToken == address(0) ||
             _rate == 0 ||
@@ -108,6 +109,7 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
         ) revert InvalidParams();
 
         paymentToken = IERC20(_paymentToken);
+        saleToken = LinealToken(_saleToken);
         rate = _rate;
         softCap = _softCap;
         hardCap = _hardCap;
@@ -116,13 +118,6 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
         minContribution = _minContribution;
     }
 
-    function setSaleToken(address _saleToken) external onlyOwner {
-        require(_saleToken != address(0), "Invalid sale token address");
-
-        saleToken = LinealToken(_saleToken);
-
-        emit SaleTokenSet(_saleToken);
-    }
     // ---------------------------------------------------------------------
     // Compra
     // ---------------------------------------------------------------------
