@@ -64,7 +64,7 @@ export class WalletController {
     @Headers('authorization') authHeader: string,
     @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
-    const wallet = await this.walletService.userConnectWithToken(authHeader);
+    const wallet = await this.walletService.userConnect(authHeader);
 
     // Parsear amount evitando errores de punto flotante
     const parts = body.amount.split('.');

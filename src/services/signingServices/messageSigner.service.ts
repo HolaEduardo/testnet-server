@@ -51,7 +51,7 @@ export class MessageSignerService {
     const messageText =
       typeof message === 'string' ? message : JSON.stringify(message);
 
-    const eoaWallet = await this.walletService.userConnectWithEoa(tokenId);
+    const eoaWallet = await this.walletService.userConnect(tokenId);
 
     if (eoaWallet.eoaAccount.address.toLowerCase() === recipient.toLowerCase()) {
       throw new Error('El autor no puede enviarse ETH a sí mismo');
@@ -101,7 +101,7 @@ export class MessageSignerService {
    * Returns the endorsement object ready to be stored.
    */
   async endorseMessage(tokenId: string, contentId: string, message: string): Promise<EndorseResult> {
-    const userWallet = await this.walletService. userConnectWithToken(tokenId);
+    const userWallet = await this.walletService.userConnect(tokenId);
 
     this.logger.log(`👍 User ${userWallet.smartAccount.address} endorsing content: ${contentId}`);
 
