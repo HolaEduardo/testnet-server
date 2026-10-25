@@ -213,9 +213,11 @@ export class WalletService {
         const smartAccount = await toSimpleSmartAccount({
             client: publicClient,                      // cliente de Qorum
             owner: account,
-            entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: "0.7" },
+            entryPoint: { address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: "0.7" },
             factoryAddress: "0x14EF2B9D97c226B4f369EAe9d6DDeb2C67dE14d7" as `0x${string}`,
         });
+
+        console.log(smartAccount);
 
         const bundlerClient = createSmartAccountClient({
             account: smartAccount,
@@ -223,6 +225,12 @@ export class WalletService {
             bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
             chain: baseSepolia,
             paymaster: paymasterClient,
+            userOperation: {
+                estimateFeesPerGas: async () => {
+                    const r = await pimlicoClient.getUserOperationGasPrice();
+                    return r.fast;
+                },
+            },
         });
 
         const address = smartAccount.address;
