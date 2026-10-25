@@ -161,7 +161,6 @@ export class WalletService {
 
         const balance = await localPublicClient.getBalance({ address });
         const ethBalance = formatEther(balance);
-        this.logger.log(`User Balance (Token): ${ethBalance} ETH`);
 
         const connectedWallet: ConnectedWallet = {
             smartAccount: finalSmartAccount,
