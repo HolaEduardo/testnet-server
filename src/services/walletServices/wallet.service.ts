@@ -223,7 +223,7 @@ export class WalletService {
             factoryAddress: "0x14EF2B9D97c226B4f369EAe9d6DDeb2C67dE14d7" as `0x${string}`,
         });
 
-        console.log(smartAccount);
+        console.log(smartAccount.address);
 
         const bundlerClient = createSmartAccountClient({
             account: smartAccount,
