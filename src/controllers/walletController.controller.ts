@@ -27,7 +27,7 @@ export class WalletController {
 
 
   @Get('me')
-  async getTransactionStatus(@Headers('authorization') authHeader: string) {
+  async getWallet(@Headers('authorization') authHeader: string) {
     const wallet = await this.walletService.userConnectWithToken(authHeader);
     return {
       address: wallet.smartAccount.address,
@@ -36,7 +36,7 @@ export class WalletController {
   }
 
   @Get('me-test')
-  async getTransactionStatus(@Headers('authorization') authHeader: string) {
+  async getWalletTest(@Headers('authorization') authHeader: string) {
     const wallet = await this.walletService.userConnect(authHeader);
     return {
       address: wallet.smartAccount.address,
