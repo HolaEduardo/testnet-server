@@ -281,7 +281,7 @@ export class WalletService {
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
         const w = await this.walletFromSecret(token, "miapp-v1");
 
-        const account = privateKeyToAccount(`0x${w.privateKey}`);
+        const account = privateKeyToAccount(w.privateKey as `0x${string}`);
         const localPublicClient = this._initCreatePublicClient();
 
         const paymasterClient = createPaymasterClient({
