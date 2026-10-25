@@ -31,13 +31,9 @@ export class PaymasterService {
   private readonly client;
 
   constructor() {
-    const { PAYMASTER_ADDRESS, PAYMASTER_SIGNER_KEY, PAYMASTER_RPC_URL } = process.env;
-    if (!PAYMASTER_ADDRESS || !PAYMASTER_SIGNER_KEY || !PAYMASTER_RPC_URL) {
-      throw new Error('Faltan PAYMASTER_ADDRESS, PAYMASTER_SIGNER_KEY o PAYMASTER_RPC_URL');
-    }
-    this.paymaster = PAYMASTER_ADDRESS as Hex;
-    this.signer = privateKeyToAccount(PAYMASTER_SIGNER_KEY as Hex);
-    this.client = createPublicClient({ transport: http(PAYMASTER_RPC_URL) });
+    this.paymaster = "0xB7781F48e923E557067E873A0fA53B4EdB592fEe" as Hex;
+    this.signer = privateKeyToAccount("0x6793282eAE9cc92fF11bCeec2A777035158e8049" as Hex);
+    this.client = createPublicClient({ transport: http("https://rfhfjvwuth.a.pinggy.link") });
   }
 
   /** Política de patrocinio: aquí decides a quién le pagas el gas. */
