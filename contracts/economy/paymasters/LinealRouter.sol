@@ -3,7 +3,6 @@ pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../../governance/LinealQorum.sol";
-import "../../economy/Interfaces/IDEXRouter.sol";
 import "../../economy/Interfaces/IQorumsToken.sol";
 import "../../economy/Interfaces/IIncomeToken.sol";
 
@@ -15,7 +14,7 @@ import "../../economy/Interfaces/IIncomeToken.sol";
  *   - un tipo de acción: TRANSFER (transferencia directa) o BUYBACK_BURN (swap + burn)
  * Este contrato debe tener el BURNER_ROLE en QorumsToken.
  */
-contract LinealPayMaster is LinealQorum, Pausable {
+contract LinealRouter is LinealQorum, Pausable {
 
     IQorumsToken public immutable QORUMS;
     IIncomeToken public immutable INCOME_TOKEN; // Ej. USDC

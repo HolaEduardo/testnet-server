@@ -180,26 +180,27 @@ contract LinealDex is ReentrancyGuard {
     }
 
     /// Liquidez total del pool: reservas de cada token y participaciones emitidas.
+    /// Valor total del pool expresado en INCOME_TOKEN.
+    /// Al precio spot, ambos lados valen lo mismo, así que el total es 2 * reserveIncome.
     function getTotalLiquidity()
-    external view
-    returns (uint256 ingreso, uint256 token, uint256 participaciones)
+    external
+    view
+    returns (
+        uint256 ingreso,
+        uint256 token,
+        uint256 participaciones
+    )
     {
         return (reserveIncome, reserveToken, totalShares);
     }
 
-    /// Valor total del pool expresado en INCOME_TOKEN.
-    /// Al precio spot, ambos lados valen lo mismo, así que el total es 2 * reserveIncome.
-    function liquidezTotalEnIngreso() external view returns (uint256) {
+    function getTotalLiquidityInIncome()
+    external
+    view
+    returns (uint256)
+    {
         return reserveIncome * 2;
     }
-
-    /// Opcional: saldo real de tokens en el contrato.
-    /// Puede ser mayor que las reservas si alguien transfirió tokens directamente al contrato.
-    function obtenerSaldos() external view returns (uint256 ingreso, uint256 token) {
-        ingreso = IERC20(INCOME_TOKEN).balanceOf(address(this));
-        token   = IERC20(TOKEN).balanceOf(address(this));
-    }
-
     function _update() private {
         uint256 dt = block.timestamp - blockTimestampLast;
         if (dt > 0 && reserveToken > 0 && reserveIncome > 0) {

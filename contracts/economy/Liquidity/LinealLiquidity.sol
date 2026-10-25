@@ -4,9 +4,9 @@ pragma solidity ^0.8.30;
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../../governance/LinealQorum.sol";
 import "../token/LinealToken.sol";
-import "../paymasters/LinealPayMaster.sol";
+import "../paymasters/LinealRouter.sol";
 import "./LinealMilestones.sol";
-import "../token/LinealDex.sol";
+import "./LinealDex.sol";
 
 /**
  * @title Lineal Liquidity by Lineal Qorum Protocol
@@ -125,7 +125,8 @@ contract LinealLiquidity is LinealQorum, Pausable {
      * @notice Ejecuta el cálculo, desbloquea y acuña tokens al destinatario.
      * @dev Requiere validación del LinealQorum Multisig
      */
-    function unlockAndMint(address _recipient, uint256 _token, address _tokenAddress, address _milestoneAddress, address _linealSwap)
+    function unlockAndMint(address payable _recipient, uint256 _token, address _tokenAddress, address _milestoneAddress,
+        address _linealSwap)
     public
     onlyServers
     whenNotPaused
@@ -153,7 +154,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         // 5. Liberar tokens desde la reserva
         if (unlockAmount > 0) {
             LinealToken(_tokenAddress).mint(_recipient, unlockAmount);
-            LinealPayMaster(_recipient).distributeRevenue(unlockAmount);
+            LinealRouter(_recipient).distributeRevenue(unlockAmount);
             remainingSupply -= unlockAmount;
         }
 
@@ -171,7 +172,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         path[0] = address(_incomeToken);
         path[1] = address(_tokenAddress);
 
-        uint256[] memory amounts = DEX_ROUTER.swapExactTokensForTokens(
+        uint256[] memory amounts = LinealDex(dexRouter).swapExactTokensForTokens(
             incomeAmount,
             1, // amountOutMin (tolerancia de deslizamiento baja para MVP — revisar antes de producción)
             path,
@@ -182,17 +183,52 @@ contract LinealLiquidity is LinealQorum, Pausable {
         uint256 qorumsToReturn = amounts[amounts.length - 1];
 
         if (qorumsToReturn > 0) {
-            LinealToken(_tokenAddress).burn(_recipient, qorumsToReturn);
+            LinealToken(_tokenAddress).burn(address(this), qorumsToReturn);
             emit BuybackAndBurn(incomeAmount, qorumsToReturn);
         }
     }
 
 
-    function _calculateAlpha(address _linealSwap, address _linealToken) internal view returns (uint256 _alpha) {
-        uint256 L_real =  LinealSwap(_linealSwap).getTotalLiquidity();
-        uint256 P = LinealSwap(_linealSwap).currentPriceCumulative();
-        uint256 E_net = LinealToken(_linealToken).getCirculatingSupply();
-        if (E_net * P == 0) return 0;
-        return (L_real * 1e18) / (E_net * P);
+    function _calculateAlpha(
+        address _linealSwap,
+        address _linealToken
+    ) internal view returns (uint256 _alpha) {
+        (
+            uint256 reserveIncome,
+            uint256 reserveToken,
+            uint256 totalShares
+        ) = LinealDex(_linealSwap).getTotalLiquidity();
+
+        (
+            uint256 cumulative,
+            uint256 timestamp
+        ) = LinealDex(_linealSwap).currentPriceCumulative();
+
+        uint256 circulatingSupply =
+                                LinealToken(_linealToken).getCirculatingSupply();
+
+        // Evitar divisiones por cero.
+        if (
+            circulatingSupply == 0 ||
+            cumulative == 0 ||
+            reserveIncome == 0 ||
+            reserveToken == 0
+        ) {
+            return 0;
+        }
+
+        // No calcular alpha con un acumulador TWAP sin un periodo
+        // de observación definido.
+        timestamp;
+
+        uint256 spotPrice =
+            (reserveIncome * 1e18) / reserveToken;
+
+        _alpha = (reserveIncome * 1e18) / circulatingSupply;
+
+        // Variables recuperadas para mantener explícita la interfaz.
+        totalShares;
+        cumulative;
+        spotPrice;
     }
 }

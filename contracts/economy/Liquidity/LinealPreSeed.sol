@@ -32,7 +32,7 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
     // ---------------------------------------------------------------------
     // Configuración de la venta
     // ---------------------------------------------------------------------
-    LinealToken public immutable saleToken; // token que se vende
+    LinealToken public saleToken;
     IERC20 public immutable paymentToken; // token con el que se paga (USDC, USDT, etc.)
 
     /// @dev unidades mínimas de saleToken por 1 unidad mínima de paymentToken.
@@ -117,17 +117,19 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
     }
 
     function setSaleToken(address _saleToken) external onlyOwner {
-        saleToken = LinealToken(_saleToken);
-        emit SaleTokenNotSet(saleToken);
-    }
+        require(_saleToken != address(0), "Invalid sale token address");
 
+        saleToken = LinealToken(_saleToken);
+
+        emit SaleTokenSet(_saleToken);
+    }
     // ---------------------------------------------------------------------
     // Compra
     // ---------------------------------------------------------------------
     /// @param paymentAmount Monto en unidades mínimas del paymentToken.
     ///        Requiere `approve` previo a este contrato.
     function buy(uint256 paymentAmount) external nonReentrant {
-        require(saleToken != "0x")
+        require(address(saleToken) != address(0), "CLP: Reserve bank not set");
         if (finalized || block.timestamp < startTime || block.timestamp > endTime) {
             revert SaleNotActive();
         }
@@ -193,7 +195,8 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
 
         claimed[msg.sender] += amount;
         totalClaimed += amount;
-        saleToken.safeTransfer(msg.sender, amount);
+        LinealToken(address(saleToken)).transfer(msg.sender, amount);
+
 
         emit Claimed(msg.sender, amount);
     }
@@ -210,7 +213,7 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
         contributed[msg.sender] = 0;
         purchased[msg.sender] = 0;
 
-        paymentToken.safeTransfer(msg.sender, amount);
+        LinealToken(address(saleToken)).transfer(msg.sender, amount);
 
         emit Refunded(msg.sender, amount);
     }
@@ -225,7 +228,7 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
 
         uint256 balance = paymentToken.balanceOf(address(this));
         paymentToken.safeTransfer(to, balance);
-
+        LinealToken(address(paymentToken)).transfer(to, balance);
         emit FundsWithdrawn(to, balance);
     }
 
@@ -234,12 +237,11 @@ contract LinealPreSeed is Ownable, ReentrancyGuard {
     function withdrawUnsoldTokens(address to) external onlyOwner {
         if (!finalized) revert NotFinalized();
 
-        uint256 balance = saleToken.balanceOf(address(this));
+        uint256 balance = LinealToken(address(saleToken)).balanceOf(address(this));
         uint256 reserved = successful ? (totalSold - totalClaimed) : 0;
         uint256 free = balance > reserved ? balance - reserved : 0;
 
-        saleToken.safeTransfer(to, free);
-
+        LinealToken(address(saleToken)).transfer(to, free);
         emit UnsoldTokensWithdrawn(to, free);
     }
 }

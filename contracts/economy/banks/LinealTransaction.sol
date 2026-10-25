@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "../../governance/LinealQorum.sol";
+import "./LinealQantum.sol";
 
 /**
  * @title AdministrativeAuthorizationTransferContract
@@ -17,7 +17,7 @@ interface ILinealBank {
     function executeTransactionRelease(bytes32 txId) external;
 }
 
-contract LinealTransactions is LinealQorum {
+contract LinealTransactions is LinealQantum {
 
     // ═════════════════════════════════════════════════════════════════════════
     // ESTRUCTURAS
@@ -126,8 +126,9 @@ contract LinealTransactions is LinealQorum {
         address[] memory _signers,
         uint256 _required,
         address _guardian,
-        address _zkVerifier
-    ) LinealQorum(_signers, _required, _guardian, _zkVerifier) {}
+        address _zkVerifier,
+        uint256 recoveryQorum
+    ) LinealQantum(_signers, _required, _guardian, _zkVerifier, recoveryQorum) {}
 
     // ═════════════════════════════════════════════════════════════════════════
     // FASE 1: CREACIÓN (Operador NO firma, solo crea)
@@ -316,7 +317,7 @@ contract LinealTransactions is LinealQorum {
 
         if (isStaticSigner) {
             // Usamos el hash único basado en txId para que cada tx tenga su propio ciclo de firmas
-            if (_confirmAction(actionHash, "authorizeTransaction")) {
+            if (_confirmActionFor(actionHash, msg.sender, "authorizeTransaction")) {
                 txn.staticMultiSigCompleted = true;
                 emit StaticMultiSigCompleted(txId);
             }
@@ -334,7 +335,7 @@ contract LinealTransactions is LinealQorum {
     /**
      * @notice Cancela una transacción. Solo por el creador o por MultiSig.
      */
-    function cancelTransaction(bytes32 txId) external {
+    function cancelTransaction(bytes32 txId) external onlySigner {
         QorumTransaction storage txn = transactions[txId];
         require(txn.timestamp > 0, "AAC: not found");
         require(!txn.executed, "AAC: already executed");
@@ -347,12 +348,9 @@ contract LinealTransactions is LinealQorum {
             "cancelTransaction",
             abi.encode(txId)
         );
+        if (!_confirmActionFor(actionHash, msg.sender, "cancelTransaction")) return;
 
-        if (_isSigner(msg.sender)) {
-            isMultiSig = _confirmAction(actionHash, "cancelTransaction");
-        }
-
-        if (isCreator || isMultiSig) {
+        if (isCreator) {
             txn.cancelled = true;
             emit TransactionCancelled(txId);
         }

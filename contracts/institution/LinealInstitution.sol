@@ -15,24 +15,20 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 contract LinealInstitution is LinealQorum {
 
     string public institutionName;
+    string public description;
     address public linealIdentity;
     address public linealCoin;
     address public institutionBank;
     address public institutionTender;
-    bytes32 public rewardsAccountId;
     address public stableCoin;
-    address public identityContract_;
-    // Cuenta propia de la institución (distinta de Rewards, de ciudadanos y de licitaciones)
+    bytes32 public rewardsAccountId;
     bytes32 public institutionAccountId;
     uint256 public constant CREATION_FEE = 1_000_000;
     mapping(bytes32 => bool) public activeSubAccounts;
-    bytes32[] public subAccountIds;
-    uint256 public constant IDENTITY_FEE = 5_000_000; // 5 USDC (6 decimales)
-    string public description;
-
-    // Directiva = los humans definidos al desplegar
-    address[] private _directiva;
     mapping(address => bool) public isDirectiva;
+    bytes32[] public subAccountIds;
+    address[] private _directiva;
+
     event RewardsAccountCreated(bytes32 indexed accountId);
     event DescriptionUpdated(string newDescription);
     event SubAccountCreated(bytes32 indexed accountId, string accountName);
@@ -53,6 +49,7 @@ contract LinealInstitution is LinealQorum {
     event PaymentProcessed(address indexed wallet, uint256 amount);
     event TenderAccountCreated(uint256 indexed tokenId, bytes32 indexed accountId);
     event InstitutionAccountCreated(bytes32 indexed accountId, string accountName);
+
     error MintFailed();
     error PaymentFailed();
     error BankNotLinked();
@@ -119,16 +116,6 @@ contract LinealInstitution is LinealQorum {
             )
         );
         emit TendersLinked(institutionTender);
-
-        // Identidad (NFT soulbound): esta Institución es su owner
-        linealIdentity = address(
-            new LinealCitizens(
-                string.concat(_institutionName, " Citizens"),
-                "CITIZEN",
-                address(this)
-            )
-        );
-        emit IdentityLinked(linealIdentity);
     }
 
     /**
@@ -263,38 +250,58 @@ contract LinealInstitution is LinealQorum {
     function mintProfile(
         address wallet,
         string calldata username,
-        string calldata imageURI
+        string calldata imageURI,
+        address _linealCitizens
     ) external onlyServers {
         bytes32 txHash = _computeActionHash(
             "mintProfile",
-            abi.encode(wallet, username, imageURI)
+            abi.encode(wallet, username, imageURI, _linealCitizens)
         );
         if (!confirmServers(txHash, "mintProfile")) return;
 
         // 1. Crear la subcuenta del ciudadano en el banco
-// antes: createSubAccount(username)
         bytes32 id = LinealBank(institutionBank).createCitizenAccount(username);
         activeSubAccounts[id] = true;
         subAccountIds.push(id);
 
         // 2. Mintear el perfil pasando la subcuenta como argumento
-        LinealCitizens(payable(linealIdentity)).mintProfile(wallet, username, imageURI, id);
+        LinealCitizens(_linealCitizens).mintProfile(wallet, username, imageURI, id);
 
         emit ProfileIssued(wallet, username, imageURI);
         emit CitizenAccountCreated(wallet, id);
     }
 
+    function updateIdentityScore(
+        uint256 tokenId,
+        uint256 delta,
+        bool positive,
+        address _linealCitizens
+    ) external onlyServers {
+        bytes32 txHash = _computeActionHash(
+            "updateIdentityScore",
+            abi.encode(tokenId, delta, positive, _linealCitizens)
+        );
+
+        if (!confirmServers(txHash, "updateIdentityScore")) return;
+
+        LinealCitizens(_linealCitizens).updateScore(
+            tokenId,
+            delta,
+            positive
+        );
+    }
+
     /**
      * @notice Actualiza la imagen de un perfil existente. Requiere quórum de servers.
      */
-    function setProfileImageURI(address wallet, string calldata newImageURI) external onlyServers {
+    function setProfileImageURI(address wallet, string calldata newImageURI, address _linealCitizens) external onlyServers {
         bytes32 txHash = _computeActionHash(
             "setProfileImageURI",
             abi.encode(wallet, newImageURI)
         );
         if (!confirmServers(txHash, "setProfileImageURI")) return;
 
-        LinealCitizens(payable(linealIdentity)).setImageURI(wallet, newImageURI);
+        LinealCitizens(_linealCitizens).setImageURI(wallet, newImageURI);
         emit ProfileImageUpdated(wallet, newImageURI);
     }
 
