@@ -206,10 +206,15 @@ export class WalletService {
         const publicClient = this._initCreatePublicClient();
         const artifact = await this.artifactsService.getArtifactByName("EntryPoint");
 
+        const paymasterClient = createPaymasterClient({
+            transport: http("https://nomos.qorum.one/paymaster"),
+        });
+
         const bundlerClient = createSmartAccountClient({
             client: publicClient,
             bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
-            chain: baseSepolia
+            chain: baseSepolia,
+            paymaster: paymasterClient,
         });
 
         const smartAccount = await toSafeSmartAccount({
