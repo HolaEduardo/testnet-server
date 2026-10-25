@@ -163,8 +163,8 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnectWithToken(authHeader);
-      const microServiceWallet = await this.walletService.userConnectWithToken(apiKey);
+      const wallet = await this.walletService.userConnect(authHeader);
+      const microServiceWallet = await this.walletService.userConnect(apiKey);
       const serverWallet = await this.walletService.getServerWallet();
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
       this.logger.log(`SmartAccount: ${microServiceWallet.smartAccount.address}`);
@@ -218,7 +218,7 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnectWithToken(authHeader);
+      const wallet = await this.walletService.userConnect(authHeader);
       const serverWallet = await this.walletService.getServerWallet();
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`);
       this.logger.log(`SmartAccount: ${serverWallet.smartAccount.address}`);
@@ -268,7 +268,7 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnectWithToken(authHeader);
+      const wallet = await this.walletService.userConnect(authHeader);
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`, args, contractAddress, contractName);
       const encodedCalls = calls.map((c) => ({
         to: c.to,

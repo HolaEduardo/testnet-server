@@ -59,7 +59,7 @@ export class DeployController {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
     if (!contractName) throw new BadRequestException('contractName is required');
 
-    const wallet = await this.walletService.userConnectWithToken(authHeader);
+    const wallet = await this.walletService.userConnect(authHeader);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,

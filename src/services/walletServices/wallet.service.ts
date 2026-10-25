@@ -35,41 +35,10 @@ export class WalletService {
       private readonly operationService: OperationService,
     ) {}
 
-    async initializeWeb3Auth(): Promise<void> {
-        if (this.isInitialized) {
-            this.logger.log('Web3Auth already initialized');
-            return;
-        }
-
-        const jitter = Math.floor(Math.random() * 2000);
-        await this._delay(jitter);
-
-        try {
-            this.web3auth = new Web3Auth({
-                clientId: 'BFsWNcLGnBBS7NHMI-iFBdVuaNOEoIkNsl9YRI4E6aD02bM__Ulgl9QfoXkqnvHLBsxHj0_Rg9RKEOK94vWzDkA',
-                web3AuthNetwork: 'sapphire_devnet',
-                defaultChainId: "0x14a34"
-            });
-            this.logger.log('Initializing LinealQorum SDK...');
-            await this.web3auth.init();
-            this.logger.log('Wallet initialized');
-            this.logger.log('Connecting to Web3Auth wallet provider...');
-            this.logger.log('Server Wallet Connection Established');
-        } catch (error) {
-            this.logger.error(`Failed to initialize Web3Auth: ${error.message}`);
-            if (error.stack) this.logger.debug(error.stack);
-        }
-    }
-
-    private _delay(ms: number): Promise<void> {
-        return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-
-
     public async getServerWallet() {
         if (this.serverWallet === undefined) {
             const id = await machineId();
-            this.serverWallet = await this.userConnectWithToken(id);
+            this.serverWallet = await this.userConnect(id, true);
 
             return this.serverWallet;
         }
@@ -91,131 +60,12 @@ export class WalletService {
         return new Wallet(key);
     }
 
-    public async userConnectWithToken(
-      tokenId: string, isMe: boolean = false,
-    ): Promise<ConnectedWallet | any> {
-        if (!this.web3auth) {
-            throw new Error(
-              'Web3Auth not initialized. please wait for server start.',
-            );
-        }
-
-        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
-
-        // Si es un token de prueba (como "somosqorum") y no un JWT real (que siempre tiene puntos)
-        if (!token.includes('.')) {
-            const axios = require('axios');
-            this.logger.debug(`Fetching test token for ID: ${token}`);
-            const response = await axios.get(`https://auth.qorum.cl/.well-known/test-token?tokenId=${token}`);
-            token = response.data.token;
-        }
-
-        this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
-
-        const result = (await this.web3auth.connect({
-            authConnectionId: this.VERIFIER_NAME,
-            idToken: token,
-        })) as Web3AuthConnectResult;
-        const privateKeyHex = await result.provider.request({
-            method: 'private_key',
-        });
-
-        const localEoaAccount = privateKeyToAccount(`0x${privateKeyHex}`);
-        const localPublicClient = this._initCreatePublicClient();
-
-        const paymasterClient = createPaymasterClient({
-            transport: http(this.BUNDLER_URL),
-        });
-
-        const localBundlerClient = createBundlerClient({
-            client: localPublicClient,
-            transport: http(this.BUNDLER_URL),
-            chain: baseSepolia,
-            paymaster: paymasterClient,
-        });
-        const localWalletClient = createWalletClient({
-            account: localEoaAccount,
-            chain: baseSepolia,
-            transport: http(),
-        });
-
-        const salt = keccak256(toHex(localEoaAccount.address));
-
-        const counterfactualSmartAccount = await toMetaMaskSmartAccount({
-            client: localPublicClient,
-            implementation: Implementation.Hybrid,
-            deployParams: [localEoaAccount.address, [], [], []],
-            deploySalt: salt,
-            signer: { account: localEoaAccount },
-        });
-
-        const address = counterfactualSmartAccount.address;
-
-        const code = (await localPublicClient.getCode({
-            address: address,
-        })) as `0x${string}`;
-
-        const isCurrentlyDeployed = code && code !== '0x';
-
-        let finalSmartAccount;
-        if (isCurrentlyDeployed) {
-            finalSmartAccount = await toMetaMaskSmartAccount({
-                client: localPublicClient,
-                implementation: Implementation.Hybrid,
-                address: address,
-                signer: { account: localEoaAccount },
-            });
-        } else {
-            finalSmartAccount = counterfactualSmartAccount;
-        }
-
-        const balance = await localPublicClient.getBalance({ address });
-        const ethBalance = formatEther(balance);
-        this.logger.log(`User Balance (Token): ${ethBalance} ETH`);
-
-        const connectedWallet: ConnectedWallet = {
-            smartAccount: finalSmartAccount,
-            publicClient: localPublicClient,
-            bundlerClient: localBundlerClient,
-            walletClient: localWalletClient,
-            eoaAccount: localEoaAccount,
-            eoaAddress: localEoaAccount.address,
-            smartAccountAddress: finalSmartAccount.address,
-            ethBalance: ethBalance
-        };
-
-        if (!finalSmartAccount.isDeployed) {
-            const allCalls = [
-                {
-                    to: finalSmartAccount.address,
-                    data: '0x' as `0x${string}`,
-                    value: 0n,
-                },
-            ];
-            await this.operationService.sendOperations(connectedWallet, allCalls);
-            this.logger.log('SmartAccount deployed');
-        }
-        if (isMe) {
-            return {
-                eoaAddress: localEoaAccount.address,
-                smartAccountAddress: finalSmartAccount.address,
-            };
-        }
-        return connectedWallet;
-    }
-
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
      */
     public async userConnectWithEoa(
       tokenId: string, isMe: boolean = false,
     ): Promise<ConnectedEoaWallet | any> {
-        if (!this.web3auth) {
-            throw new Error(
-              'Web3Auth not initialized. please wait for server start.',
-            );
-        }
-
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
 
 
