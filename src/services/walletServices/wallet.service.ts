@@ -65,8 +65,11 @@ export class WalletService {
     }
 
     public async getServerWallet() {
-        let id = await machineId();
-        return  await this.userConnectWithToken(id);
+        if (this.serverWallet === undefined) {
+            let id = await machineId();
+            this.serverWallet =  await this.userConnectWithToken(id);
+        }
+        return this.serverWallet;
     }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
