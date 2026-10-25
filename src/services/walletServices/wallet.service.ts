@@ -23,7 +23,7 @@ export class WalletService {
     private isInitialized = false;
     private readonly logger = new Logger(WalletService.name);
     private web3auth: Web3Auth;
-    private serverWallet: any;
+    private serverWallet: any = undefined;
     private readonly VERIFIER_NAME = 'qorum';
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
@@ -68,8 +68,11 @@ export class WalletService {
         if (this.serverWallet === undefined) {
             let id = await machineId();
             this.serverWallet =  await this.userConnectWithToken(id);
+            return this.serverWallet;
+        } else {
+            console.log("aca");
+            return this.serverWallet;
         }
-        return this.serverWallet;
     }
     /**
      * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
