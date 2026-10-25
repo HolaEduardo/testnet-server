@@ -125,7 +125,17 @@ export class DeployContractService {
         });
         
         this.logger.log(`[LinealDeployer] Dirección esperada del contrato: ${expectedAddress}`);
-
+        const code = await wallet.publicClient.getCode({ address: expectedAddress });
+        console.log(code && code !== '0x' ? 'YA DESPLEGADO' : 'libre');
+        if (code && code !== '0x') {
+            return {
+                contractName: targetContractName,
+                contractAddress: expectedAddress,
+                salt: salt.toString(),
+                smartAccountAddress: wallet.smartAccountAddress,
+                deployedAt: new Date().toISOString(),
+            };
+        }
         const calls = [
             {
                 to: deployerAddress,
