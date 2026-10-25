@@ -187,7 +187,7 @@ export class WalletService {
         }
         if (isMe) {
             return {
-                eoaAddress: account.address,
+                soulWallet: account.address,
                 smartAccountAddress: finalSmartAccount.address,
             };
         }
