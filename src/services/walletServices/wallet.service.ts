@@ -12,7 +12,7 @@ import { OperationService } from '../signingServices/operation.service';
 import { machineId } from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
 import ArtifactsService from '../artifactServices/artifacts.service';
-import { toSafeSmartAccount } from 'permissionless/accounts';
+import { toSafeSmartAccount, toSimpleSmartAccount } from 'permissionless/accounts';
 
 @Injectable()
 export class WalletService {
