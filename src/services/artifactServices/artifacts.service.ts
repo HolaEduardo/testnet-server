@@ -6,13 +6,20 @@ import * as path from 'path';
 // Mapping de contratos a sus carpetas
 const CONTRACT_FOLDERS: Record<string, string> = {
   LinealDeployer: 'core',
-  LinealQorumBank: 'economy/banks',
-  LinealIdentity: 'identity',
-  LinealCitizens: 'identity',
-  LinealReputation: 'identity',
+  LinealBank: 'economy/banks',
+  LinealTransaction: 'economy/banks',
+  LinealRouter: 'economy/paymasters',
+  LinealLiquidity: 'economy/Liquidity',
+  LinealDex: 'economy/Liquidity',
+  LinealMilestones: 'economy/Liquidity',
+  LinealPreSeed: 'economy/Liquidity',
+  LinealCitizens: 'institution',
+  LinealReputation: 'institution',
+  LinealTender: 'institution',
   LinealGenesis: 'kernel',
   LinealInstitution: 'institution',
   LinealToken: 'economy/token',
+  LinealEconomy: 'kernel'
 };
 
 @Injectable()
