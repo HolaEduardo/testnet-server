@@ -216,7 +216,7 @@ export class WalletService {
             paymaster: paymasterClient,
         });
 
-        const smartAccount = await toSimple7702SmartAccount({
+        const smartAccount = await toSmartAccount({
             client: publicClient,
             owner: account,                       // tu privateKeyToAccount(...)
             entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
