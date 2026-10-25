@@ -29,11 +29,7 @@ export class WalletController {
 
   @Get('me')
   async getWallet(@Headers('authorization') authHeader: string) {
-    const wallet = await this.walletService.userConnect(authHeader, true);
-    return {
-      address: wallet.smartAccount.address,
-      eoaAddress: wallet.eoaAccount.address
-    }
+    return  await this.walletService.userConnect(authHeader, true);
   }
 
   @Get('server-identity')
