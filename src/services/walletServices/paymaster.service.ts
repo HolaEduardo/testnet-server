@@ -1,15 +1,5 @@
-import { Body, Controller, Headers, HttpException, Injectable, Post } from '@nestjs/common';
-import { timingSafeEqual } from 'crypto';
-import {
-  concat,
-  createPublicClient,
-  encodeAbiParameters,
-  type Hex,
-  http,
-  pad,
-  parseAbi,
-  toHex,
-} from 'viem';
+import { Injectable } from '@nestjs/common';
+import { concat, createPublicClient, encodeAbiParameters, type Hex, http, pad, parseAbi, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 /**
@@ -70,7 +60,9 @@ export class PaymasterService {
   /** Convierte la UserOperation (formato RPC desempaquetado) al formato PackedUserOperation. */
   private pack(op: any) {
     const initCode: Hex =
-      op.factory && op.factory !== '0x' ? concat([op.factory, op.factoryData ?? '0x']) : '0x';
+      op.factory && op.factory !== '0x'
+        ? concat([op.factory as Hex, (op.factoryData ?? '0x') as Hex])
+        : '0x';
     return {
       sender: op.sender as Hex,
       nonce: BigInt(op.nonce),
