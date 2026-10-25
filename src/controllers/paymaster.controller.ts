@@ -16,10 +16,6 @@ export class PaymasterController {
 
       console.log(entryPoint);
 
-      if (Number(BigInt(chainIdHex)) !== Number(process.env.CHAIN_ID)) {
-        throw new Error('Cadena no soportada');
-      }
-
       let result: unknown;
       switch (body.method) {
         case 'pm_getPaymasterStubData':
