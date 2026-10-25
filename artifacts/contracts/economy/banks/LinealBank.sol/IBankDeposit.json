@@ -11,6 +11,11 @@
           "type": "bytes32"
         },
         {
+          "internalType": "address",
+          "name": "token",
+          "type": "address"
+        },
+        {
           "internalType": "uint256",
           "name": "amount",
           "type": "uint256"
@@ -22,13 +27,19 @@
       "type": "function"
     },
     {
-      "inputs": [],
-      "name": "token",
-      "outputs": [
+      "inputs": [
         {
           "internalType": "address",
-          "name": "",
+          "name": "token",
           "type": "address"
+        }
+      ],
+      "name": "isTokenSupported",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
         }
       ],
       "stateMutability": "view",
@@ -41,5 +52,5 @@
   "deployedLinkReferences": {},
   "immutableReferences": {},
   "inputSourceName": "project/contracts/economy/banks/LinealBank.sol",
-  "buildInfoId": "solc-0_8_30-eeec391ba8767228360388c8876a448ee8338e58"
+  "buildInfoId": "solc-0_8_30-44d65a46a3f5dc190a116d1c64fc61bf05f0da63"
 }

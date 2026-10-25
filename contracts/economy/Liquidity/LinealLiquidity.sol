@@ -32,7 +32,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
         uint256 _requiredInstitutions,
         uint256 _requiredHumans,
         uint256 _recoveryQuorum,
-        uint256 _maxSupply,
         uint256 _maxUnlockPerPeriod
     ) LinealQorum(
     _machines,
@@ -42,7 +41,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
     _humans,
     _requiredHumans,
     _recoveryQuorum) {
-        remainingSupply = _maxSupply;
+        remainingSupply = 10000000000 * 1e18;
         maxUnlockPerPeriod = _maxUnlockPerPeriod;
     }
 
@@ -70,9 +69,9 @@ contract LinealLiquidity is LinealQorum, Pausable {
                 _linealSeed
             ));
         if (!confirmServers(txHash, "launchSeed")) return;
-        LinealToken(_linealToken).transfer(_linealIdentity, 10000000 * 1e18);
-        LinealToken(_linealToken).transfer(_linealPreSeed, 10000000 * 1e18);
-        LinealToken(_linealToken).transfer(_linealSeed, 10000000 * 1e18);
+        LinealToken(_linealToken).transfer(_linealIdentity, 1250000 * 1e18);
+        LinealToken(_linealToken).transfer(_linealPreSeed, 34000000 * 1e18);
+        LinealToken(_linealToken).transfer(_linealSeed, 3400000 * 1e18);
         isSeedLaunched = true;
     }
 
