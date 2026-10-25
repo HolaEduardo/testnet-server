@@ -12,6 +12,7 @@ import { OperationService } from '../signingServices/operation.service';
 import { machineId } from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
 import ArtifactsService from '../artifactServices/artifacts.service';
+import { toSafeSmartAccount } from 'permissionless/accounts';
 
 @Injectable()
 export class WalletService {
@@ -209,19 +210,18 @@ export class WalletService {
             transport: http("https://rfhfjvwuth.a.pinggy.link"),
         });
 
-        const bundlerClient = createBundlerClient({
+        const bundlerClient = createSmartAccountClient({
             client: publicClient,
-            transport: http("https://rfhfjvwuth.a.pinggy.link"),
+            bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
             chain: baseSepolia,
             paymaster: paymasterClient,
         });
 
-        const smartAccount = await toSmartAccount({
+        const smartAccount = await toSafeSmartAccount({
             client: publicClient,
-            owner: account,                       // tu privateKeyToAccount(...)
-            entryPoint: { abi: artifact.abi, address: "0xB7781F48e923E557067E873A0fA53B4EdB592fEe", version: '0.7' },   // la versión
-            // de tu EntryPoint
-        });
+            owners: [account],
+            version: "1.4.1",
+        })
 
         const address = smartAccount.address;
 
