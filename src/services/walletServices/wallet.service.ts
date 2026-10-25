@@ -5,28 +5,15 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
 import { baseSepolia } from 'viem/chains';
 import { Chain } from 'viem';
-import { Web3Auth } from '@web3auth/node-sdk';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { OperationService } from '../signingServices/operation.service';
-import {machineId, machineIdSync} from 'node-machine-id';
+import { machineId } from 'node-machine-id';
 import { Wallet, scrypt, toUtf8Bytes } from "ethers";
-import axios from 'axios';
-
-interface Web3AuthProvider {
-    request: (params: { method: string }) => Promise<string>;
-}
-
-interface Web3AuthConnectResult {
-    provider: Web3AuthProvider;
-}
 
 @Injectable()
 export class WalletService {
-    private isInitialized = false;
     private readonly logger = new Logger(WalletService.name);
-    private web3auth: Web3Auth;
     private serverWallet: any = undefined;
-    private readonly VERIFIER_NAME = 'qorum';
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
@@ -67,19 +54,11 @@ export class WalletService {
       tokenId: string, isMe: boolean = false,
     ): Promise<ConnectedEoaWallet | any> {
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
+        const w = await this.walletFromSecret(token, "miapp-v1");
 
+        const account = privateKeyToAccount(w.privateKey as `0x${string}`);
 
         this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
-
-        const result = (await this.web3auth.connect({
-            authConnectionId: this.VERIFIER_NAME,
-            idToken: token,
-        })) as Web3AuthConnectResult;
-        const privateKeyHex = await result.provider.request({
-            method: 'private_key',
-        });
-
-        const account = privateKeyToAccount(`0x${privateKeyHex}`);
 
         const chain: Chain = {
             id: 1312, // OJO: además pusiste id: 1, pero tu chainId real es 1312 según tu genesis.json
