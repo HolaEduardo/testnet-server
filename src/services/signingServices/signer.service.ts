@@ -32,7 +32,7 @@ export class SignerService implements OnModuleInit {
    * DEPLOY ACCOUNT: Despliega la Smart Account del usuario si no lo está.
    */
   async deployAccount(tokenId: string) {
-    const userWallet = await this.walletService.userConnectWithToken(tokenId);
+    const userWallet = await this.walletService.userConnect(tokenId);
 
     if (userWallet.isDeployed) {
       this.logger.log(`SmartAccount already deployed for user: ok`);
@@ -159,7 +159,7 @@ export class SignerService implements OnModuleInit {
    */
   async saveUserIntent(tokenId: string, dto: { calls: CallParams[]; operationName?: string }) {
     try {
-      const userWallet = await this.walletService.userConnectWithToken(tokenId);
+      const userWallet = await this.walletService.userConnect(tokenId);
 
       this.logger.log(
         `Guardando Intención (Intent) para User: ${userWallet.smartAccount.address}`,

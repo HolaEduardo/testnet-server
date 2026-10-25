@@ -37,7 +37,5 @@ async function bootstrap() {
   console.log(`${'='.repeat(70)}\n`);
 
   // Inicializar WalletService DESPUÉS de que el servidor esté escuchando
-  const walletService = app.get(WalletService);
-  await walletService.initializeWeb3Auth();
 }
 bootstrap();
