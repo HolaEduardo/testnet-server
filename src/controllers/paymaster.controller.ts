@@ -8,10 +8,8 @@ export class PaymasterController {
 
   @Post()
   async handle(
-    @Headers('x-paymaster-key') key: string | undefined,
     @Body() body: { id: number | string; method: string; params: any[] },
   ) {
-    this.assertAuthorized(key);
 
     try {
       const [userOp, entryPoint, chainIdHex] = body.params ?? [];
