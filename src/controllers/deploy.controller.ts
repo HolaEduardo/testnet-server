@@ -5,7 +5,6 @@ import {
   Headers,
   BadRequestException,
 } from '@nestjs/common';
-import { DeploymentService } from '../services/deployService/deployment.service';
 import { DeployContractService } from '../services/deployService/deploy-contract.service';
 import { endPoints } from '../config/config';
 import { WalletService } from '../services/walletServices/wallet.service';

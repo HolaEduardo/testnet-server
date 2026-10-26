@@ -98,7 +98,3 @@ export class MessageSignerService {
   }
 }
 
-  /**
-   * Endorses a piece of content (identified by contentId) by signing the message with the user's SmartAccount.
-   * Returns the endorsement object ready to be stored.
-
