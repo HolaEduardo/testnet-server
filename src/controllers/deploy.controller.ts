@@ -55,11 +55,11 @@ export class DeployController {
     @Body('args') args: any[],
     @Body('saltSeed') saltSeed?: string,
   ) {
-    console.log(userToken);
     if (!userToken) throw new BadRequestException('Authorization Bearer token is required');
     if (!contractName) throw new BadRequestException('contractName is required');
 
     const wallet = await this.walletService.userConnect(institutionId, userToken);
+    console.log(wallet);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,
