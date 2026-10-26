@@ -14,7 +14,7 @@ import { Wallet, scrypt, toUtf8Bytes } from "ethers";
 import ArtifactsService from '../artifactServices/artifacts.service';
 import { toSafeSmartAccount, toSimpleSmartAccount } from 'permissionless/accounts';
 import { createPimlicoClient } from "permissionless/clients/pimlico";
-const ENTRYPOINT = "0xB7781F48e923E557067E873A0fA53B4EdB592fEe" as const;
+const ENTRYPOINT = "0x0000000071727De22E5E9d8BAf0edAc6f37da032" as const;
 const ALTO_URL = "https://rfhfjvwuth.a.pinggy.link";
 @Injectable()
 export class WalletService {
@@ -219,7 +219,7 @@ export class WalletService {
         const smartAccount = await toSimpleSmartAccount({
             client: publicClient,                      // cliente de Qorum
             owner: account,
-            factoryAddress: "0x14EF2B9D97c226B4f369EAe9d6DDeb2C67dE14d7" as `0x${string}`,
+            factoryAddress: "0x07Da29A437eD96f95c571FB6ffC02948773008C6" as `0x${string}`,
         });
 
         console.log(smartAccount.address);
