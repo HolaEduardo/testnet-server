@@ -16,7 +16,6 @@ const base = endPoints;
 @Controller(base.deployments.base)
 export class DeployController {
   constructor(
-    private readonly deploymentService: DeploymentService,
     private readonly deployContractService: DeployContractService,
     private readonly walletService: WalletService,
   ) {}
@@ -51,15 +50,16 @@ export class DeployController {
    */
   @Post('/deploy')
   async deployThroughLinealDeployer(
-    @Headers('authorization') authHeader: string,
+    @Headers('q-user-token') userToken: string,
+    @Headers('q-institution-id') institutionId: string,
     @Body('contractName') contractName: string,
     @Body('args') args: any[],
     @Body('saltSeed') saltSeed?: string,
   ) {
-    if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
+    if (!userToken) throw new BadRequestException('Authorization Bearer token is required');
     if (!contractName) throw new BadRequestException('contractName is required');
 
-    const wallet = await this.walletService.userConnect(authHeader);
+    const wallet = await this.walletService.userConnect(institutionId, userToken);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,

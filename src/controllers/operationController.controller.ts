@@ -11,6 +11,7 @@ export class InstitutionalController {
   async sendInstitutionalOperation(
     @Headers('q-user-token') userToken: string,
     @Headers('q-server-token') serverToken: string,
+    @Headers('q-institution-id') institutionId: string,
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
@@ -19,21 +20,22 @@ export class InstitutionalController {
     if (!userToken) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.execute(serverToken, userToken, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.execute(institutionId, serverToken, userToken, args, contractName, contractAddress, functionName);
   }
 
   @Post('/send-only-servers')
   async sendOnlyServers(
-    @Headers('authorization') authHeader: string,
+    @Headers('q-server-token') serverToken: string,
+    @Headers('q-institution-id') institutionId: string,
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
     @Body('args') args: any[],
   ) {
-    if (!authHeader) {
+    if (!serverToken) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.executeOnlyServers(authHeader, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.executeOnlyServers(institutionId, serverToken, args, contractName, contractAddress, functionName);
   }
 
   @Post('/send-transaction')

@@ -1,25 +1,32 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { Implementation, toMetaMaskSmartAccount } from '@metamask/smart-accounts-kit';
-import { createSmartAccountClient } from "permissionless";
-import { toSimple7702SmartAccount, toSmartAccount } from 'viem/account-abstraction';
-import { createPublicClient, createWalletClient, formatEther, http, keccak256, type PublicClient, toHex } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { createSmartAccountClient } from 'permissionless';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
+import {
+    Chain,
+    createPublicClient,
+    createWalletClient,
+    formatEther,
+    http,
+    keccak256,
+    type PublicClient,
+    toHex,
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
 import { baseSepolia } from 'viem/chains';
-import { Chain } from 'viem';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
 import { OperationService } from '../signingServices/operation.service';
 import { machineId } from 'node-machine-id';
-import { Wallet, scrypt, toUtf8Bytes } from "ethers";
+import { scrypt, toUtf8Bytes, Wallet } from 'ethers';
 import ArtifactsService from '../artifactServices/artifacts.service';
-import { toSafeSmartAccount, toSimpleSmartAccount } from 'permissionless/accounts';
-import { createPimlicoClient } from "permissionless/clients/pimlico";
+import { toSimpleSmartAccount } from 'permissionless/accounts';
+import { createPimlicoClient } from 'permissionless/clients/pimlico';
+
 const ENTRYPOINT = "0x0000000071727De22E5E9d8BAf0edAc6f37da032" as const;
 const ALTO_URL = "https://rfhfjvwuth.a.pinggy.link";
 @Injectable()
 export class WalletService {
     private readonly logger = new Logger(WalletService.name);
-    private serverWallet: any = undefined;
     private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
     private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
@@ -108,11 +115,11 @@ export class WalletService {
      */
 
     public async userConnect(
-      tokenId: string, isMe: boolean = false,
+      institutionId: string = "app-v2", tokenId: string, isMe: boolean = false
     ): Promise<ConnectedWallet | any> {
 
         let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
-        const w = await this.walletFromSecret(token, "miapp-v1");
+        const w = await this.walletFromSecret(token, institutionId);
 
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
         const localPublicClient = this._initCreatePublicClient();

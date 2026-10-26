@@ -72,13 +72,6 @@ async function bootstrap() {
 
   await app.listen(port, '0.0.0.0');
 
-  console.log(`\n${'='.repeat(70)}`);
-  console.log(`🚀 QORUM IDENTITY SERVER - MULTI-WALLET MODE`);
-  console.log(`${'='.repeat(70)}`);
-  console.log(`📍 URL: http://localhost:${port}`);
-  console.log(`🆔 Identity: ${walletId}`);
-  console.log(`🔐 Capacidad: 6 Identidades (Signers + Council)`);
-  console.log(`🌐 Dominios permitidos: qorum.one y *.qorum.one`);
-  console.log(`${'='.repeat(70)}\n`);
+  console.log(`QORUM IDENTITY SERVER - MULTI-WALLET MODE`);
 }
 bootstrap();

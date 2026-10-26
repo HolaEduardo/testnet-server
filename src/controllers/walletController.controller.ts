@@ -28,8 +28,9 @@ export class WalletController {
 
 
   @Get('me')
-  async getWallet(@Headers('authorization') authHeader: string) {
-    return  await this.walletService.userConnect(authHeader, true);
+  async getWallet(@Headers('authorization') authHeader: string,
+  @Headers('q-institution-id') institutionId: string) {
+    return  await this.walletService.userConnect(institutionId, authHeader, true);
   }
 
   @Get('server-identity')
@@ -45,6 +46,8 @@ export class WalletController {
   @Post('sign-message')
   async signMessage(
     @Headers('authorization') authHeader: string,
+    @Headers('q-institution-id') institutionId: string,
+
     @Body('message') message: string,
   ) {
     const token = authHeader.replace("Bearer ", "");
@@ -54,9 +57,10 @@ export class WalletController {
   @Post('sendTokenTransaction')
   async sendTokenTransaction(
     @Headers('authorization') authHeader: string,
+    @Headers('q-institution-id') institutionId: string,
     @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
-    const wallet = await this.walletService.userConnect(authHeader);
+    const wallet = await this.walletService.userConnect(institutionId, authHeader);
 
     // Parsear amount evitando errores de punto flotante
     const parts = body.amount.split('.');

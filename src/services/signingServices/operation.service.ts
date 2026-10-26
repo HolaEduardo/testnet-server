@@ -151,7 +151,7 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async execute(apiKey: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async execute(institutionId: string, apiKey: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -163,8 +163,8 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnect(authHeader);
-      const microServiceWallet = await this.walletService.userConnect(apiKey);
+      const wallet = await this.walletService.userConnect(institutionId, authHeader);
+      const microServiceWallet = await this.walletService.userConnect(institutionId, apiKey);
       const serverWallet = await this.walletService.getServerWallet();
       const encodedCalls = calls.map((c) => ({
         to: c.to,
@@ -178,7 +178,7 @@ export class OperationService {
 
       // Enviar UserOperation
       this.logger.log(
-        `📦 Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+        `Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
       );
 
       const receipt = await this.sendOperations(wallet, encodedCalls);
@@ -203,7 +203,7 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async executeOnlyServers(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async executeOnlyServers(institutionId: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -215,7 +215,7 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnect(authHeader);
+      const wallet = await this.walletService.userConnect(institutionId, authHeader);
       const serverWallet = await this.walletService.getServerWallet();
       const encodedCalls = calls.map((c) => ({
         to: c.to,
