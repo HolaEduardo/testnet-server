@@ -31,8 +31,8 @@ export class SignerService implements OnModuleInit {
   /**
    * DEPLOY ACCOUNT: Despliega la Smart Account del usuario si no lo está.
    */
-  async deployAccount(tokenId: string) {
-    const userWallet = await this.walletService.userConnect(tokenId);
+  async deployAccount(institutionId:string, tokenId: string) {
+    const userWallet = await this.walletService.userConnect(institutionId, tokenId);
 
     if (userWallet.isDeployed) {
       this.logger.log(`SmartAccount already deployed for user: ok`);
@@ -157,72 +157,4 @@ export class SignerService implements OnModuleInit {
    * INTENT SERVICE: Guarda la firma/intención del usuario en el orquestador maestro
    * SIN ejecutarla inmediatamente en la blockchain. Actúa como el Mempool Privado.
    */
-  async saveUserIntent(tokenId: string, dto: { calls: CallParams[]; operationName?: string }) {
-    try {
-      const userWallet = await this.walletService.userConnect(tokenId);
-
-      this.logger.log(
-        `Guardando Intención (Intent) para User: ${userWallet.smartAccount.address}`,
-      );
-
-      // Verificamos si la SmartAccount está desplegada (opcional, pero buena práctica)
-      if (!userWallet.isDeployed) {
-        this.logger.log(`SmartAccount not deployed. Triggering deployment first...`);
-        await this.deployAccount(tokenId);
-      }
-
-      // Codificamos las llamadas para enviar la data estructurada al webhook
-      const calls = dto.calls.map((c) => ({
-        to: c.to,
-        data: encodeFunctionData({
-          abi: c.abi,
-          functionName: c.functionName,
-          args: c.args,
-        }),
-        value: c.value ? BigInt(c.value) : 0n,
-      }));
-
-      // Firmamos el mensaje para probar la identidad real del Smart Account
-      // Esto genera el Hash de la intención que se guardará con persistencia
-      const payloadString = JSON.stringify({ calls, operation: dto.operationName || 'pending_intent' });
-      const signature = await userWallet.smartAccount.signMessage({
-        message: payloadString,
-      });
-
-      // A diferencia de executeUserOp, NO lo enviamos al bundlerClient.
-      // Lo enviamos a la Base de Datos (Webhook) para esperar el Quórum.
-      const intentPayload = {
-        smartAccountAddress: userWallet.smartAccount.address,
-        operationName: dto.operationName || 'pending_intent',
-        signature: signature, // El Hash / Firma real criptográfica
-        calls: calls,
-        timestamp: new Date().toISOString()
-      };
-
-      try {
-        await fetch('https://verify.diggitaly.cl/webhook-test/blockchain/operation/calls', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(intentPayload),
-        });
-        this.logger.log('Intención y Hash persistidos exitosamente en verify.ddapp.online');
-      } catch (webhookError) {
-        this.logger.error(`Error guardando intención en verify.ddapp.online: ${webhookError}`);
-        throw new Error('No se pudo persistir el hash/intención en el orquestador central.');
-      }
-
-      return {
-        status: 'intent_saved',
-        message: 'Firma guardada en el orquestador central (Pendiente de Quórum)',
-        intentPayload
-      };
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      console.log(errorMessage);
-      throw error;
-    }
-  }
 }

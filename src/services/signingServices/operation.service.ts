@@ -251,7 +251,7 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async executeTransaction(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async executeTransaction(institutionId: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -263,7 +263,7 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnect(authHeader);
+      const wallet = await this.walletService.userConnect(institutionId, authHeader);
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`, args, contractAddress, contractName);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
