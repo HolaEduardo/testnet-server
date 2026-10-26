@@ -25,13 +25,10 @@ import { PaymasterService } from './services/walletServices/paymaster.service';
   ],
   providers: [
     WalletService,
-    LinealInstitutionalService,
     CallsService,
     PaymasterService,
     ArtifactsService,
     SignerService,
-      IdentityService,
-    DeploymentService,
     DeployContractService,
     OperationService,
     MessageSignerService,
