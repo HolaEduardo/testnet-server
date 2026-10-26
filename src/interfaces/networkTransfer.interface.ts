@@ -13,10 +13,3 @@ export interface LogTransferRequest {
   secret: string;
 }
 
-/**
- * DTO completo para crear una transacción de red desde el endpoint (incluye token de sesión).
- */
-export interface CreateNetworkTransferDto {
-  tokenId: string;
-  body: LogTransferRequest;
-}

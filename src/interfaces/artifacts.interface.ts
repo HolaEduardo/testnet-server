@@ -5,12 +5,6 @@ export interface Artifact {
   contractName?: string;
 }
 
-export interface ArtifactsContractsInterface {
-  deployArtifact: Artifact;
-  bankArtifacts: Artifact;
-  guardianArtifact: Artifact;
-}
-
 export interface ArtifactList {
   name: string;
   artifact: Artifact | null;
