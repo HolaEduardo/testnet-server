@@ -122,6 +122,7 @@ export class WalletService {
         const w = await this.walletFromSecret(token, institutionId);
 
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
+        console.log(account);
         const localPublicClient = this._initCreatePublicClient();
 
         const paymasterClient = createPaymasterClient({
