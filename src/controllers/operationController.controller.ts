@@ -9,17 +9,17 @@ export class InstitutionalController {
 
   @Post('/send-operation')
   async sendInstitutionalOperation(
-    @Headers('authorization') authHeader: string,
-    @Headers('x-api-key') apiKey: string,
+    @Headers('q-user-token') userToken: string,
+    @Headers('q-server-token') serverToken: string,
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
     @Body('args') args: any[],
   ) {
-    if (!authHeader) {
+    if (!userToken) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.execute(apiKey, authHeader, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.execute(serverToken, userToken, args, contractName, contractAddress, functionName);
   }
 
   @Post('/send-only-servers')
