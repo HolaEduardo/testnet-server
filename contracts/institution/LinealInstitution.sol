@@ -138,12 +138,12 @@ contract LinealInstitution is LinealQorum {
      * @notice Habilita o deshabilita depósitos de un token en el banco. Requiere quórum.
      * @dev Deshabilitar no bloquea retiros ni transferencias de saldos existentes.
      */
-    function setTokenSupport(address token, bool supported) external onlyQorum {
+    function setTokenSupport(address token, bool supported) external onlyServers {
         if (institutionBank == address(0)) revert BankNotLinked();
         if (token == address(0)) revert InvalidToken();
 
         bytes32 txHash = _computeActionHash("setTokenSupport", abi.encode(token, supported));
-        if (!confirm(txHash, "setTokenSupport")) return;
+        if (!confirmServers(txHash, "setTokenSupport")) return;
 
         LinealBank(institutionBank).setTokenSupport(token, supported);
         emit TokenSupportSet(token, supported);
