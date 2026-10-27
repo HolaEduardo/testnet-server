@@ -61,7 +61,6 @@ export class DeployController {
 
 
     const wallet = await this.walletService.userConnect(institutionId, userToken);
-    console.log(wallet);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,
