@@ -74,7 +74,7 @@ contract LinealInstitution is LinealQorum {
     error InvalidToken();
 
     constructor(
-        uint256 _stableCoin,
+        address _stableCoin,
         uint256 _bps,
         string memory _institutionName,
         string memory _description,
