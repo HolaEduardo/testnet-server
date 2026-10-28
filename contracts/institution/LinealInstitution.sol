@@ -74,6 +74,7 @@ contract LinealInstitution is LinealQorum {
     error InvalidToken();
 
     constructor(
+        uint256 _stableCoin,
         uint256 _bps,
         string memory _institutionName,
         string memory _description,
@@ -95,6 +96,7 @@ contract LinealInstitution is LinealQorum {
     ) {
         institutionName = _institutionName;
         description = _description;
+        stableCoin = _stableCoin;
         // La directiva son los humans definidos
         for (uint256 i; i < _humans.length; i++) {
             address h = _humans[i];
@@ -129,6 +131,7 @@ contract LinealInstitution is LinealQorum {
                 address(this)
             )
         );
+        LinealBank(institutionBank).setTokenSupport(_stableCoin, true);
         emit TendersLinked(institutionTender);
     }
 
