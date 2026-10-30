@@ -152,6 +152,13 @@ contract LinealInstitution is LinealQorum {
         emit TokenSupportSet(token, supported);
     }
 
+    function setCitizensAddress(address contractAddress) external onlyServers {
+        if (contractAddress == address(0)) revert InvalidToken();
+        bytes32 txHash = _computeActionHash("setCitizensAddress", abi.encode(contractAddress));
+        if (!confirmServers(txHash, "setCitizensAddress")) return;
+        identityContract = contractAddress;
+    }
+
     /**
      * @notice Crea una nueva subcuenta asociada a esta Institución. Requiere quorum de signers.
      * @param accountName Nombre de la subcuenta.
@@ -294,13 +301,13 @@ contract LinealInstitution is LinealQorum {
      */
     function mintProfile(
         address wallet,
+        address qorumToken,
         string calldata username,
-        string calldata imageURI,
-        address _linealCitizens
+        string calldata imageURI
     ) external onlyServers {
         bytes32 txHash = _computeActionHash(
             "mintProfile",
-            abi.encode(wallet, username, imageURI, _linealCitizens)
+            abi.encode(wallet, username, imageURI)
         );
         if (!confirmServers(txHash, "mintProfile")) return;
 
@@ -310,7 +317,8 @@ contract LinealInstitution is LinealQorum {
         subAccountIds.push(id);
 
         // 2. Mintear el perfil pasando la subcuenta como argumento
-        LinealCitizens(_linealCitizens).mintProfile(wallet, username, imageURI, id);
+        LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI, id);
+        LinealBank(institutionBank).deposit(id, qorumToken, 50 * 1e18);
 
         emit ProfileIssued(wallet, username, imageURI);
         emit CitizenAccountCreated(wallet, id);
