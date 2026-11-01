@@ -15,7 +15,7 @@ export interface INonceManager$Type {
   readonly deployedLinkReferences: {};
   readonly immutableReferences: {};
   readonly inputSourceName: "project/contracts/interfaces/INonceManager.sol";
-  readonly buildInfoId: "solc-0_8_30-4ddee7002d34044e06c5cf0e3c899df9edfa5576";
+  readonly buildInfoId: "solc-0_8_30-e703f2fe389268a2246aec69fef2175182b7b532";
 };
 
 import "hardhat/types/artifacts";

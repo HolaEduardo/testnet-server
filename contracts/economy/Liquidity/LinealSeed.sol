@@ -50,6 +50,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
     // Estado
     // ---------------------------------------------------------------------
     uint256 public totalRaised;
+    address public linealLiquidity;
     uint256 public totalSold; // saleTokens vendidos (unidades mínimas)
     uint256 public totalClaimed; // saleTokens ya reclamados por compradores
     bool public finalized;
@@ -110,6 +111,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
 
         paymentToken = IERC20(_paymentToken);
         saleToken = LinealToken(_saleToken);
+        linealLiquidity = _linealLiquidity;
         rate = _rate;
         softCap = _softCap;
         hardCap = _hardCap;
@@ -217,26 +219,25 @@ contract LinealSeed is Ownable, ReentrancyGuard {
     // Administración
     // ---------------------------------------------------------------------
     /// @notice Retira el paymentToken recaudado (solo si la venta fue exitosa).
-    function withdrawFunds(address to) external onlyOwner {
+    function withdrawFunds() external onlyOwner {
         if (!finalized) revert NotFinalized();
         if (!successful) revert NotSuccessful();
 
         uint256 balance = paymentToken.balanceOf(address(this));
-        paymentToken.safeTransfer(to, balance);
-        LinealToken(address(paymentToken)).transfer(to, balance);
-        emit FundsWithdrawn(to, balance);
+        paymentToken.transfer(linealLiquidity, balance);
+        emit FundsWithdrawn(linealLiquidity, balance);
     }
 
     /// @notice Retira saleTokens no vendidos (venta exitosa) o todos (venta fallida).
     ///         Nunca toca los tokens pendientes de reclamo de los compradores.
-    function withdrawUnsoldTokens(address to) external onlyOwner {
+    function withdrawUnsoldTokens() external onlyOwner {
         if (!finalized) revert NotFinalized();
 
         uint256 balance = LinealToken(address(saleToken)).balanceOf(address(this));
         uint256 reserved = successful ? (totalSold - totalClaimed) : 0;
         uint256 free = balance > reserved ? balance - reserved : 0;
 
-        LinealToken(address(saleToken)).transfer(to, free);
-        emit UnsoldTokensWithdrawn(to, free);
+        LinealToken(address(saleToken)).transfer(linealLiquidity, free);
+        emit UnsoldTokensWithdrawn(linealLiquidity, free);
     }
 }

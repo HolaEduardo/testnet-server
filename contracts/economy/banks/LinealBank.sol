@@ -28,7 +28,6 @@ contract LinealBank is Ownable, ReentrancyGuard {
 
     // Institución dueña de este banco
     address public immutable institutionAddress;
-    LinealToken public immutable qorumTokenAddress;
 
     // Porcentaje de fee sobre cada transferencia interna (basis points, base 10000)
     uint256 public immutable rewardsBps;
@@ -260,6 +259,16 @@ contract LinealBank is Ownable, ReentrancyGuard {
         _internalTransfer(fromAccount, toAccount, tokenAddr, amount);
     }
 
+    function zeroFeeInternalTransfer(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        address tokenAddr,
+        uint256 amount
+    ) external onlyOwner {
+        if (personalAccount[fromAccount]) revert Bank_PersonalAccount();
+        _zeroFeeInternalTransfer(fromAccount, toAccount, tokenAddr, amount);
+    }
+
     /**
      * @notice El ciudadano mueve fondos desde SU subcuenta (la de su perfil NFT).
      * @dev Aplica el mismo fee de rewards que `internalTransfer`.
@@ -306,6 +315,22 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit InternalTransfer(fromAccount, toAccount, tokenAddr, amount);
     }
 
+    function _zeroFeeInternalTransfer(
+        bytes32 fromAccount,
+        bytes32 toAccount,
+        address tokenAddr,
+        uint256 amount
+    ) internal {
+        if (!activeSubAccounts[fromAccount] || !activeSubAccounts[toAccount]) revert InvalidSubAccount();
+        require(fromAccount != toAccount, "ReserveBank: same account");
+        if (amount == 0) revert Bank_ZeroAmount();
+        if (accountBalances[fromAccount][tokenAddr] < amount) revert Bank_InsufficientBalance();
+
+        accountBalances[fromAccount][tokenAddr] -= amount;
+        accountBalances[toAccount][tokenAddr] += amount;
+
+        emit InternalTransfer(fromAccount, toAccount, tokenAddr, amount);
+    }
     // ───────────── Transferencias entre bancos ─────────────
 
     /**

@@ -15,7 +15,7 @@ export interface LinealDex$Type {
   readonly deployedLinkReferences: {};
   readonly immutableReferences: {"13001":[{"length":32,"start":566},{"length":32,"start":1435},{"length":32,"start":1507},{"length":32,"start":2070},{"length":32,"start":3787},{"length":32,"start":3955}],"13003":[{"length":32,"start":415},{"length":32,"start":1577},{"length":32,"start":2652},{"length":32,"start":3737}]};
   readonly inputSourceName: "project/contracts/economy/Liquidity/LinealDex.sol";
-  readonly buildInfoId: "solc-0_8_30-4ddee7002d34044e06c5cf0e3c899df9edfa5576";
+  readonly buildInfoId: "solc-0_8_30-e703f2fe389268a2246aec69fef2175182b7b532";
 };
 
 import "hardhat/types/artifacts";

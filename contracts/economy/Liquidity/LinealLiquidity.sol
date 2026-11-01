@@ -7,7 +7,9 @@ import "../token/LinealToken.sol";
 import "../paymasters/LinealRouter.sol";
 import "./LinealMilestones.sol";
 import "./LinealDex.sol";
+import "../../institution/LinealInstitution.sol";
 import "./LinealSeed.sol";
+import {LinealBank} from "../banks/LinealBank.sol";
 
 /**
  * @title Lineal Liquidity by Lineal Qorum Protocol
@@ -16,12 +18,16 @@ import "./LinealSeed.sol";
 contract LinealLiquidity is LinealQorum, Pausable {
 
     LinealToken public immutable qorumToken;
+    LinealBank public immutable institutionalBank;
+    LinealInstitution public immutable institutionAddress;
     bool public isSeedLaunched = false;
 
     event UnlockExecuted(uint256 amount, uint256 alpha, uint256 idp);
     event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
 
     constructor(
+        address _institutionAddress,
+        address _bankAddress,
         address[] memory _machines,
         address[] memory _institutions,
         address[] memory _humans,
@@ -37,6 +43,8 @@ contract LinealLiquidity is LinealQorum, Pausable {
     _humans,
     _requiredHumans,
     _recoveryQuorum) {
+        institutionalBank = LinealBank(_bankAddress);
+        institutionAddress = LinealInstitution(_institutionAddress);
     }
 
     // --- FUNCIONES DE SEGURIDAD Y ADMINISTRACIÓN ---
@@ -54,35 +62,30 @@ contract LinealLiquidity is LinealQorum, Pausable {
     }
 
     function launchSeed(address _linealToken,
-        address _linealIdentity,
-        address _linealPreSeed,
-        address _linealSeed,
-        uint256 _identityQty,
-        uint256 _preSeedQty,
-        uint256 _seedQty
+        address _linealSeed
     ) external onlyServers {
         require(isSeedLaunched == false, "Launched");
         bytes32 txHash = _computeActionHash("launchSeed",
             abi.encode(
                 _linealToken,
-                _linealIdentity,
-                _linealPreSeed,
-                _linealSeed,
-                _identityQty,
-                _preSeedQty,
-                _seedQty
+                _linealSeed
             ));
         if (!confirmServers(txHash, "launchSeed")) return;
-        LinealToken(_linealToken).transfer(_linealIdentity, _identityQty * 1e18);
-        LinealToken(_linealToken).transfer(_linealPreSeed, _preSeedQty * 1e18);
-        LinealToken(_linealToken).transfer(_linealSeed, _seedQty * 1e18);
+        bytes32 institutionalId = institutionAddress.institutionAccountId();
+        institutionalBank.deposit(institutionalId, _linealToken, 26_250_000 * 1e18);
+        LinealToken(_linealToken).approve(_linealSeed, 24_000_000 * 1e18);
+        LinealToken(_linealToken).transfer(_linealSeed, 24_000_000 * 1e18);
         isSeedLaunched = true;
     }
 
-    function withdrawUnsoldTokens(address _linealPreSeed) external onlyServers {
-        bytes32 txHash = _computeActionHash("withdrawUnsoldTokens", abi.encode(_linealPreSeed));
+    function withdrawUnsoldTokens(address _linealSeed) external onlyServers {
+        bytes32 txHash = _computeActionHash("withdrawUnsoldTokens", abi.encode(_linealSeed));
         if (!confirmServers(txHash, "withdrawUnsoldTokens")) return;
-        LinealSeed(_linealPreSeed).withdrawUnsoldTokens(address(this));
+        LinealToken saleToken = LinealSeed(_linealSeed).saleToken();
+        LinealSeed(_linealSeed).withdrawUnsoldTokens();
+        uint256 balance = saleToken.balanceOf(address (this));
+        bytes32 id = institutionAddress.institutionAccountId();
+        institutionalBank.deposit(id, address(saleToken), balance);
     }
     // --- LÓGICA CENTRAL LCL/IDP (CALCULADORA) ---
 

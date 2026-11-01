@@ -325,6 +325,12 @@ contract LinealCitizens is ERC721, Ownable {
         );
     }
 
+
+    function subAccountOf(address wallet) external view returns (bytes32) {
+        uint256 tokenId = walletToToken[wallet];
+        if (tokenId == 0) return bytes32(0);
+        return profiles[tokenId].subAccountId;
+    }
     // ───────────── Validaciones ─────────────
 
     function _validUsername(

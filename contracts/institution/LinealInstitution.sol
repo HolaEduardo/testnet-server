@@ -152,11 +152,25 @@ contract LinealInstitution is LinealQorum {
         emit TokenSupportSet(token, supported);
     }
 
+    function setPairToken(address token) external onlyServers {
+        if (institutionBank == address(0)) revert BankNotLinked();
+        if (token == address(0)) revert InvalidToken();
+
+        {
+            bytes32 txHash = _computeActionHash("setPairToken", abi.encode(token));
+            if (!confirmServers(txHash, "setPairToken")) return;
+        }
+        LinealBank(institutionBank).setTokenSupport(token, true);
+        linealCoin = token;
+        emit TokenSupportSet(token, true);
+    }
+
     function setCitizensAddress(address contractAddress) external onlyServers {
         if (contractAddress == address(0)) revert InvalidToken();
         bytes32 txHash = _computeActionHash("setCitizensAddress", abi.encode(contractAddress));
         if (!confirmServers(txHash, "setCitizensAddress")) return;
-        identityContract = contractAddress;
+        linealIdentity = contractAddress;
+        emit IdentityLinked(contractAddress);
     }
 
     /**
@@ -253,6 +267,28 @@ contract LinealInstitution is LinealQorum {
         emit FundsReleased(accountId, to, token, amount, reason);
     }
 
+
+    /**
+     * @notice Libera un token de una subcuenta del banco hacia una dirección externa. Requiere quórum.
+     */
+    function releasePreSale(
+        address token,
+        address payable to,
+        uint256 amount,
+        bytes32 reason
+    ) external onlyServers {
+        if (institutionBank == address(0)) revert BankNotLinked();
+
+        bytes32 txHash = _computeActionHash(
+            "releaseFromBank",
+            abi.encode(token, to, amount, reason)
+        );
+        if (!confirm(txHash, "releaseFromBank")) return;
+
+        LinealBank(institutionBank).release(institutionAccountId, token, to, amount, reason);
+        emit FundsReleased(institutionAccountId, to, token, amount, reason);
+    }
+
     // ───────────── Licitaciones (LinealTenders) ─────────────
 
     function mintTender(
@@ -301,25 +337,28 @@ contract LinealInstitution is LinealQorum {
      */
     function mintProfile(
         address wallet,
-        address qorumToken,
         string calldata username,
         string calldata imageURI
     ) external onlyServers {
-        bytes32 txHash = _computeActionHash(
-            "mintProfile",
-            abi.encode(wallet, username, imageURI)
-        );
-        if (!confirmServers(txHash, "mintProfile")) return;
+        {
+            bytes32 txHash = _computeActionHash(
+                "mintProfile",
+                abi.encode(wallet, username, imageURI)
+            );
+            if (!confirmServers(txHash, "mintProfile")) return;
+        }
+        uint256 tokenCounter = LinealCitizens(linealIdentity).tokenCounter();
 
-        // 1. Crear la subcuenta del ciudadano en el banco
         bytes32 id = LinealBank(institutionBank).createCitizenAccount(username);
         activeSubAccounts[id] = true;
         subAccountIds.push(id);
 
+        if ((tokenCounter + 1) <= 25000) {
+            LinealBank(institutionBank).zeroFeeInternalTransfer(institutionAccountId, id, linealCoin, 50 * 1e18);
+        }
+
         // 2. Mintear el perfil pasando la subcuenta como argumento
         LinealCitizens(linealIdentity).mintProfile(wallet, username, imageURI, id);
-        LinealBank(institutionBank).deposit(id, qorumToken, 50 * 1e18);
-
         emit ProfileIssued(wallet, username, imageURI);
         emit CitizenAccountCreated(wallet, id);
     }
@@ -327,17 +366,16 @@ contract LinealInstitution is LinealQorum {
     function updateIdentityScore(
         uint256 tokenId,
         uint256 delta,
-        bool positive,
-        address _linealCitizens
+        bool positive
     ) external onlyServers {
         bytes32 txHash = _computeActionHash(
             "updateIdentityScore",
-            abi.encode(tokenId, delta, positive, _linealCitizens)
+            abi.encode(tokenId, delta, positive)
         );
 
         if (!confirmServers(txHash, "updateIdentityScore")) return;
 
-        LinealCitizens(_linealCitizens).updateScore(
+        LinealCitizens(linealIdentity).updateScore(
             tokenId,
             delta,
             positive
@@ -347,14 +385,14 @@ contract LinealInstitution is LinealQorum {
     /**
      * @notice Actualiza la imagen de un perfil existente. Requiere quórum de servers.
      */
-    function setProfileImageURI(address wallet, string calldata newImageURI, address _linealCitizens) external onlyServers {
+    function setProfileImageURI(address wallet, string calldata newImageURI) external onlyServers {
         bytes32 txHash = _computeActionHash(
             "setProfileImageURI",
             abi.encode(wallet, newImageURI)
         );
         if (!confirmServers(txHash, "setProfileImageURI")) return;
 
-        LinealCitizens(_linealCitizens).setImageURI(wallet, newImageURI);
+        LinealCitizens(linealIdentity).setImageURI(wallet, newImageURI);
         emit ProfileImageUpdated(wallet, newImageURI);
     }
 
