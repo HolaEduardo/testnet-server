@@ -7,7 +7,7 @@ import "../token/LinealToken.sol";
 import "../paymasters/LinealRouter.sol";
 import "./LinealMilestones.sol";
 import "./LinealDex.sol";
-import "./LinealPreSeed.sol";
+import "./LinealSeed.sol";
 
 /**
  * @title Lineal Liquidity by Lineal Qorum Protocol
@@ -17,8 +17,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
 
     LinealToken public immutable qorumToken;
     bool public isSeedLaunched = false;
-
-    uint256 public remainingSupply;
 
     event UnlockExecuted(uint256 amount, uint256 alpha, uint256 idp);
     event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
@@ -39,7 +37,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
     _humans,
     _requiredHumans,
     _recoveryQuorum) {
-        remainingSupply = 10000000000 * 1e18;
     }
 
     // --- FUNCIONES DE SEGURIDAD Y ADMINISTRACIÓN ---
@@ -56,26 +53,36 @@ contract LinealLiquidity is LinealQorum, Pausable {
         _unpause();
     }
 
-    function launchSeed(address _linealToken, address _linealIdentity, address _linealPreSeed, address _linealSeed) external onlyServers {
+    function launchSeed(address _linealToken,
+        address _linealIdentity,
+        address _linealPreSeed,
+        address _linealSeed,
+        uint256 _identityQty,
+        uint256 _preSeedQty,
+        uint256 _seedQty
+    ) external onlyServers {
         require(isSeedLaunched == false, "Launched");
         bytes32 txHash = _computeActionHash("launchSeed",
             abi.encode(
                 _linealToken,
                 _linealIdentity,
                 _linealPreSeed,
-                _linealSeed
+                _linealSeed,
+                _identityQty,
+                _preSeedQty,
+                _seedQty
             ));
         if (!confirmServers(txHash, "launchSeed")) return;
-        LinealToken(_linealToken).transfer(_linealIdentity, 1250000 * 1e18);
-        LinealToken(_linealToken).transfer(_linealPreSeed, 34000000 * 1e18);
-        LinealToken(_linealToken).transfer(_linealSeed, 3400000 * 1e18);
+        LinealToken(_linealToken).transfer(_linealIdentity, _identityQty * 1e18);
+        LinealToken(_linealToken).transfer(_linealPreSeed, _preSeedQty * 1e18);
+        LinealToken(_linealToken).transfer(_linealSeed, _seedQty * 1e18);
         isSeedLaunched = true;
     }
 
     function withdrawUnsoldTokens(address _linealPreSeed) external onlyServers {
         bytes32 txHash = _computeActionHash("withdrawUnsoldTokens", abi.encode(_linealPreSeed));
         if (!confirmServers(txHash, "withdrawUnsoldTokens")) return;
-        LinealPreSeed(_linealPreSeed).withdrawUnsoldTokens(address(this));
+        LinealSeed(_linealPreSeed).withdrawUnsoldTokens(address(this));
     }
     // --- LÓGICA CENTRAL LCL/IDP (CALCULADORA) ---
 
@@ -134,7 +141,6 @@ contract LinealLiquidity is LinealQorum, Pausable {
     {
         bytes32 txHash = _computeActionHash("unlockAndMint", abi.encode(_recipient, _token));
         if (!confirmServers(txHash, "unlockAndMint")) return;
-        require(remainingSupply > 0, "Vesting completed");
 
         uint256 _alpha = _calculateAlpha(_linealSwap, _tokenAddress);
         uint256 _idp = LinealMilestones(_milestoneAddress).idp();
@@ -148,15 +154,11 @@ contract LinealLiquidity is LinealQorum, Pausable {
         uint256 unlockAmount = _calculateUnlock(_alpha, _idp);
 
         // Asegurar que no se exceda el suministro restante
-        if (unlockAmount > remainingSupply) {
-            unlockAmount = remainingSupply;
-        }
 
         // 5. Liberar tokens desde la reserva
         if (unlockAmount > 0) {
             LinealToken(_tokenAddress).mint(_recipient, unlockAmount);
             LinealRouter(_recipient).distributeRevenue(unlockAmount);
-            remainingSupply -= unlockAmount;
         }
 
         emit UnlockExecuted(unlockAmount, _alpha, _idp);

@@ -18,7 +18,7 @@ import {LinealToken} from "../token/LinealToken.sol";
  *      (hardCap * rate) antes de iniciar la venta.
  *      Los compradores deben hacer `approve` del paymentToken antes de `buy()`.
  */
-contract LinealPreSeed is Ownable, ReentrancyGuard {
+contract LinealSeed is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // ---------------------------------------------------------------------
