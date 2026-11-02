@@ -61,20 +61,20 @@ contract LinealLiquidity is LinealQorum, Pausable {
         _unpause();
     }
 
-    function launchSeed(address _linealToken,
+    function launchSeed(
         address _linealSeed
     ) external onlyServers {
         require(isSeedLaunched == false, "Launched");
         bytes32 txHash = _computeActionHash("launchSeed",
             abi.encode(
-                _linealToken,
                 _linealSeed
             ));
         if (!confirmServers(txHash, "launchSeed")) return;
         bytes32 institutionalId = institutionAddress.institutionAccountId();
-        institutionalBank.deposit(institutionalId, _linealToken, 26_250_000 * 1e18);
-        LinealToken(_linealToken).approve(_linealSeed, 24_000_000 * 1e18);
-        LinealToken(_linealToken).transfer(_linealSeed, 24_000_000 * 1e18);
+        address linealToken = institutionAddress.linealCoin();
+        institutionalBank.deposit(institutionalId, linealToken, 26_250_000 * 1e18);
+        LinealToken(linealToken).approve(_linealSeed, 24_000_000 * 1e18);
+        LinealToken(linealToken).transfer(_linealSeed, 24_000_000 * 1e18);
         isSeedLaunched = true;
     }
 

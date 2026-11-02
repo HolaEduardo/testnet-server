@@ -123,10 +123,11 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         emit AddressBlacklisted(account, status);
     }
 
-    function launchSeed(address _linealLiquidity) external onlyServers {
+    function launchSeed(address _linealLiquidity, uint256 totalAmount) external onlyServers {
+        require(linealLiquidityAddress == address(0), "Already Launched");
         isWhitelisted[_linealLiquidity] = true;
         linealLiquidityAddress = _linealLiquidity;
-        _mint(_linealLiquidity, 50_250_000 * 1e18);
+        _mint(_linealLiquidity, totalAmount * 1e18);
         emit AddressWhitelisted(_linealLiquidity, true);
     }
 
