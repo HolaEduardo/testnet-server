@@ -10,7 +10,7 @@ async function generarPrueba({ secret, txHash, contractAddress, signerAddress, c
   const commitment = poseidon.F.toString(poseidon([BigInt(secret)]));
 
   const input = {
-    secret:          BigInt(secret).toString(),+
+    secret:          BigInt(secret).toString(),
     commitment:      commitment,
     txHash:          txHashField.toString(),
     contractAddress: BigInt(contractAddress).toString(),

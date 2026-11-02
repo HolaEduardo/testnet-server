@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
-import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../../governance/LinealQorum.sol";
-import "../token/LinealToken.sol";
-import "../paymasters/LinealRouter.sol";
-import "./LinealMilestones.sol";
-import "./LinealDex.sol";
 import "../../institution/LinealInstitution.sol";
+import "../paymasters/LinealRouter.sol";
+import "../token/LinealToken.sol";
+import "./LinealDex.sol";
+import "./LinealMilestones.sol";
 import "./LinealSeed.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 import {LinealBank} from "../banks/LinealBank.sol";
 
 /**

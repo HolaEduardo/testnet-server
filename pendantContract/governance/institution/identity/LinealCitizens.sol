@@ -72,9 +72,9 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
 
     // ── ACCIONES CON ZK ──────────────────────────────────────────────────────
 
-    function setMintReward(uint256 _newAmount, ZKProof calldata proof) external onlySigner {
+    function setMintReward(uint256 _newAmount, ZKProof calldata proof) external onlyServers {
         bytes32 txHash = _computeActionHash("setMintReward", abi.encode(_newAmount));
-        if (!confirmWithZK(txHash, "setMintReward", proof)) return;
+        if (!confirmServers(txHash, "setMintReward", proof)) return;
 
         mintReward = _newAmount;
         emit MintRewardUpdated(_newAmount);
@@ -86,6 +86,9 @@ contract LinealCitizens is ERC721, LinealQorum, ReentrancyGuard {
      * @param _imageURI URL completa del SVG.
      * @param proof     Prueba ZK del signer que llama (msg.sender).
      */
+
+
+
     function mintProfile(
         address wallet,
         string calldata _name,
