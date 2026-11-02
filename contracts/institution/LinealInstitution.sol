@@ -53,6 +53,12 @@ contract LinealInstitution is LinealQorum {
         uint256 amount,
         bytes32 reason
     );
+    event PreFundsReleased(
+        bytes32 indexed accountId,
+        address indexed to,
+        address indexed token,
+        uint256 amount
+    );
     event TokenSupportSet(address indexed token, bool supported);
     event BankLinked(address indexed bankAddress);
     event TendersLinked(address indexed tendersAddress);
@@ -274,19 +280,18 @@ contract LinealInstitution is LinealQorum {
     function releasePreSale(
         address token,
         address payable to,
-        uint256 amount,
-        bytes32 reason
+        uint256 amount
     ) external onlyServers {
         if (institutionBank == address(0)) revert BankNotLinked();
 
         bytes32 txHash = _computeActionHash(
-            "releaseFromBank",
-            abi.encode(token, to, amount, reason)
+            "releasePreSale",
+            abi.encode(token, to, amount)
         );
-        if (!confirm(txHash, "releaseFromBank")) return;
-
-        LinealBank(institutionBank).release(institutionAccountId, token, to, amount, reason);
-        emit FundsReleased(institutionAccountId, to, token, amount, reason);
+        if (!confirm(txHash, "releasePreSale")) return;
+        bytes32 citizenAccountId = LinealCitizens(linealIdentity).subAccountOf(to);
+        LinealBank(institutionBank).internalTransfer(institutionAccountId, citizenAccountId, token,  amount);
+        emit PreFundsReleased(institutionAccountId, to, token, amount);
     }
 
     // ───────────── Licitaciones (LinealTenders) ─────────────

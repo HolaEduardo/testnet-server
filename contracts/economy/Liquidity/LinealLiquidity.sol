@@ -21,6 +21,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
     LinealBank public immutable institutionalBank;
     LinealInstitution public immutable institutionAddress;
     bool public isSeedLaunched = false;
+    bool public isPreSeedLaunched = false;
 
     event UnlockExecuted(uint256 amount, uint256 alpha, uint256 idp);
     event BuybackAndBurn(uint256 incomeSpent, uint256 qorumsBurned);
@@ -72,10 +73,22 @@ contract LinealLiquidity is LinealQorum, Pausable {
         if (!confirmServers(txHash, "launchSeed")) return;
         bytes32 institutionalId = institutionAddress.institutionAccountId();
         address linealToken = institutionAddress.linealCoin();
-        institutionalBank.deposit(institutionalId, linealToken, 26_250_000 * 1e18);
-        LinealToken(linealToken).approve(_linealSeed, 24_000_000 * 1e18);
-        LinealToken(linealToken).transfer(_linealSeed, 24_000_000 * 1e18);
+        uint256 totalTokenSale = LinealSeed(_linealSeed).totalTokenSale();
+        LinealToken(linealToken).approve(_linealSeed, totalTokenSale);
+        LinealToken(linealToken).transfer(_linealSeed, totalTokenSale);
         isSeedLaunched = true;
+    }
+
+    function launchPreSeed(uint256 totalAmount
+    ) external onlyServers {
+        require(isPreSeedLaunched == false, "Launched");
+        bytes32 txHash = _computeActionHash("launchPreSeed",
+            abi.encode(totalAmount));
+        if (!confirmServers(txHash, "launchPreSeed")) return;
+        bytes32 institutionalId = institutionAddress.institutionAccountId();
+        address linealToken = institutionAddress.linealCoin();
+        institutionalBank.deposit(institutionalId, linealToken, totalAmount * 1e18);
+        isPreSeedLaunched = true;
     }
 
     function withdrawUnsoldTokens(address _linealSeed) external onlyServers {

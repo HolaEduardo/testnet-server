@@ -34,6 +34,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
     // ---------------------------------------------------------------------
     LinealToken public saleToken;
     IERC20 public immutable paymentToken; // token con el que se paga (USDC, USDT, etc.)
+    uint256 public totalTokenSale;
 
     /// @dev unidades mínimas de saleToken por 1 unidad mínima de paymentToken.
     ///      Ej: paymentToken USDC (6 dec), saleToken 18 dec, precio 0.05 USDC por token
@@ -91,6 +92,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
     constructor(
         address _paymentToken,
         address _linealLiquidity,
+        uint256 _totalTokenSale,
         address _saleToken,
         uint256 _rate,
         uint256 _softCap,
@@ -102,6 +104,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
         if (
             _paymentToken == address(0) ||
             _rate == 0 ||
+            _totalTokenSale == 0 ||
             _hardCap == 0 ||
             _softCap > _hardCap ||
             _startTime < block.timestamp ||
@@ -118,6 +121,7 @@ contract LinealSeed is Ownable, ReentrancyGuard {
         startTime = _startTime;
         endTime = _endTime;
         minContribution = _minContribution;
+        totalTokenSale = _totalTokenSale;
     }
 
     // ---------------------------------------------------------------------
