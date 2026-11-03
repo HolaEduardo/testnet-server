@@ -20,6 +20,8 @@ contract LinealLiquidity is LinealQorum, Pausable {
     LinealToken public immutable qorumToken;
     LinealBank public immutable institutionalBank;
     LinealInstitution public immutable institutionAddress;
+    uint256 public initialPriceToken;
+    uint256 public initialPriceNft;
     bool public isSeedLaunched = false;
     bool public isPreSeedLaunched = false;
 
@@ -78,7 +80,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         isSeedLaunched = true;
     }
 
-    function launchPreSeed(uint256 totalAmount
+    function launchPreSeed(uint256 totalAmount, uint256 _initialPriceToken, uint256 _initialPriceNft
     ) external onlyServers {
         require(isPreSeedLaunched == false, "Launched");
         bytes32 txHash = _computeActionHash("launchPreSeed",
@@ -86,6 +88,8 @@ contract LinealLiquidity is LinealQorum, Pausable {
         if (!confirmServers(txHash, "launchPreSeed")) return;
         bytes32 institutionalId = institutionAddress.institutionAccountId();
         address linealToken = institutionAddress.linealCoin();
+        initialPriceToken = _initialPriceToken;
+        initialPriceNft = _initialPriceNft;
         LinealToken(linealToken).approve(address(institutionalBank), totalAmount * 1e18);
         institutionalBank.deposit(institutionalId, linealToken, totalAmount * 1e18);
         isPreSeedLaunched = true;
