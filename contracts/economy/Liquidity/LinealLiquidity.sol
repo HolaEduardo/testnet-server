@@ -86,6 +86,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
         if (!confirmServers(txHash, "launchPreSeed")) return;
         bytes32 institutionalId = institutionAddress.institutionAccountId();
         address linealToken = institutionAddress.linealCoin();
+        LinealToken(linealToken).approve(address(institutionalBank), totalAmount * 1e18);
         institutionalBank.deposit(institutionalId, linealToken, totalAmount * 1e18);
         isPreSeedLaunched = true;
     }
