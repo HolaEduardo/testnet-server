@@ -30,7 +30,7 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
     mapping(address => bool) public isWhitelisted;
     mapping(address => bool) public isBlacklisted;
 
-    uint256 public dailyTransferLimit = 10_000_000 * 10**18; // 10M CLP
+    uint256 public dailyTransferLimit = 27_000_000 * 10**18; // 10M CLP
     uint256 public dailyMintLimit = 100_000_000 * 10**18;    // 100M CLP
     uint256 public dailyBurnLimit = 100_000_000 * 10**18;    // 100M CLP
 
