@@ -103,28 +103,41 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
     // === EMERGENCY CONTROLS ===
 
     function pause() external onlyQorum {
+        bytes32 txHash = _computeActionHash("pause",
+            abi.encode(""));
+        if (!confirm(txHash, "pause")) return;
         _pause();
     }
 
     function unpause() external onlyQorum {
+        bytes32 txHash = _computeActionHash("unpause",
+            abi.encode(""));
+        if (!confirm(txHash, "unpause")) return;
         _unpause();
     }
 
     // === COMPLIANCE MANAGEMENT ===
 
     function setWhitelist(address account, bool status) external onlyServers {
-
+        bytes32 txHash = _computeActionHash("setWhitelist",
+            abi.encode(account, status));
+        if (!confirmServers(txHash, "setWhitelist")) return;
         isWhitelisted[account] = status;
         emit AddressWhitelisted(account, status);
     }
 
     function setBlacklist(address account, bool status) external onlyServers {
-
+        bytes32 txHash = _computeActionHash("setBlacklist",
+            abi.encode(account, status));
+        if (!confirmServers(txHash, "setBlacklist")) return;
         isBlacklisted[account] = status;
         emit AddressBlacklisted(account, status);
     }
 
     function launchPreSeed(address _linealLiquidity, uint256 totalAmount) external onlyServers {
+        bytes32 txHash = _computeActionHash("launchPreSeed",
+            abi.encode(_linealLiquidity, totalAmount));
+        if (!confirmServers(txHash, "launchPreSeed")) return;
         require(linealLiquidityAddress == address(0), "Already Launched");
         isWhitelisted[_linealLiquidity] = true;
         linealLiquidityAddress = _linealLiquidity;
@@ -134,8 +147,9 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
 
     function launchSeed(address _linealLiquidity, uint256 totalAmount) external onlyServers {
         require(launched == false, "Already Launched");
-        isWhitelisted[_linealLiquidity] = true;
-        linealLiquidityAddress = _linealLiquidity;
+        bytes32 txHash = _computeActionHash("launchSeed",
+            abi.encode(_linealLiquidity, totalAmount));
+        if (!confirmServers(txHash, "launchSeed")) return;
         launched = true;
         _mint(_linealLiquidity, totalAmount * 1e18);
         emit AddressWhitelisted(_linealLiquidity, true);
@@ -146,7 +160,9 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         uint256 _mintLimit,
         uint256 _burnLimit
     ) external onlyServers {
-
+        bytes32 txHash = _computeActionHash("setDailyLimits",
+            abi.encode(_transferLimit, _mintLimit, _burnLimit));
+        if (!confirmServers(txHash, "setDailyLimits")) return;
         dailyTransferLimit = _transferLimit;
         dailyMintLimit = _mintLimit;
         dailyBurnLimit = _burnLimit;
@@ -159,7 +175,9 @@ contract LinealToken is ERC20, LinealQorum, Pausable {
         require(reserveBank == address(0), "CLP: Reserve bank already set");
         require(_reserveBank != address(0), "CLP: Invalid reserve bank address");
 
-
+        bytes32 txHash = _computeActionHash("setReserveBank",
+            abi.encode(_reserveBank));
+        if (!confirmServers(txHash, "setReserveBank")) return;
         reserveBank = _reserveBank;
         isWhitelisted[_reserveBank] = true;
         emit ReserveBankSet(_reserveBank);
