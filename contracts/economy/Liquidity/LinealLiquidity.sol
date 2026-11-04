@@ -111,71 +111,78 @@ contract LinealLiquidity is LinealQorum, Pausable {
      * @param _alpha Índice Alpha.
      * @param _idp Índice IDP.
      */
-    function _calculateUnlock(uint256 _alpha, uint256 _idp)
-    internal
-    pure
-    returns (uint256)
-    {
-        // 1. Componente IDP (Porcentaje Base de Desbloqueo)
-        uint256 idpBasePercent;
-
-        // IDP >= 100 -> 75% | IDP > 66 -> 30% | else -> 0%
-        if (_idp >= 100) {
-            idpBasePercent = 75;
-        } else if (_idp > 66) {
-            idpBasePercent = 30;
-        } else {
-            idpBasePercent = 0;
-        }
-
-        // 2. Componente LCL (Factor de Ajuste: 0.8x o 1.0x)
-        uint256 lclAdjustment;
-
-        // Alpha < 100 (0.8x) | Alpha >= 100 (1.0x)
-        if (_alpha < 93) {
-            lclAdjustment = 50; // 0.8x
-        } else if (_alpha >= 12) {
-            lclAdjustment = 110; // 1.0x
-        }
-
-        // Cálculo Final: FinalUnlock = MaxUnlock * (IDP %) * (LCL Adjust)
-
-        // Aplica el factor IDP (dividiendo por 100)
-        uint256 rawUnlock = (idpBasePercent) / 100;
-
-        // Aplica el factor LCL (dividiendo por 100)
-        uint256 finalUnlock = (rawUnlock * lclAdjustment) / 100;
-
-        return finalUnlock;
-    }
+// --- LÓGICA CENTRAL LCL / IDP (CORREGIDA) ---
 
     /**
-     * @notice Ejecuta el cálculo, desbloquea y acuña tokens al destinatario.
-     * @dev Requiere validación del LinealQorum Multisig
+     * @notice Implementa la lógica LCL/IDP del documento técnico con precisión escalada.
+     * @param _alpha Índice Alpha escalado a 18 decimales (ej. 0.93 = 93e16).
+     * @param _idp Índice IDP (porcentaje de desempeño 0-100+).
+     * @param _baseEmission Emisión base propuesta para el ciclo.
      */
-    function unlockAndMint(address payable _recipient, uint256 _token, address _tokenAddress, address _milestoneAddress,
-        address _linealSwap)
+    function _calculateUnlock(uint256 _baseEmission, uint256 _alpha, uint256 _idp)
+        internal
+        pure
+        returns (uint256)
+        {
+            // 1. Componente IDP (Porcentaje Base de Desbloqueo)
+            uint256 idpBasePercent;
+            if (_idp >= 100) {
+                idpBasePercent = 75; // 75%
+            } else if (_idp > 66) {
+                idpBasePercent = 30; // 30%
+            } else {
+                idpBasePercent = 0;
+            }
+
+            // 2. Componente LCL (Factor de Ajuste basado en el documento técnico)
+            // Umbrales escalados a 18 decimales: 0.93 = 93e16 | 1.2 = 120e16
+            uint256 lclAdjustment = 100; // Neutro (1.0x representado como 100)
+
+            if (_alpha < 93e16) {
+                lclAdjustment = 50;  // Reduce emisión al 50% por debajo del umbral de seguridad (alpha < 0.93)
+            } else if (_alpha >= 120e16) {
+                lclAdjustment = 110; // Aumenta un 10% si la liquidez supera 1.2[cite: 55]
+            }
+
+            // 3. Cálculo Final evitando pérdida por división entera: (Base * IDP% * LCL%) / 10000
+            // idpBasePercent está en base 100 y lclAdjustment en base 100 -> 100 * 100 = 10000
+            uint256 finalUnlock = (_baseEmission * idpBasePercent * lclAdjustment) / 10000;
+
+            return finalUnlock;
+        }
+
+    function unlockAndMint(
+        address payable _recipient,
+        uint256 _baseEmissionAmount,
+        address _tokenAddress,
+        address _milestoneAddress,
+        address _linealSwap,
+        address _incomeToken,
+        uint256 _availableIncomeForBuyback
+    )
     public
     onlyServers
     whenNotPaused
     {
-        bytes32 txHash = _computeActionHash("unlockAndMint", abi.encode(_recipient, _token));
+        bytes32 txHash = _computeActionHash("unlockAndMint", abi.encode(_recipient, _baseEmissionAmount));
         if (!confirmServers(txHash, "unlockAndMint")) return;
 
         uint256 _alpha = _calculateAlpha(_linealSwap, _tokenAddress);
         uint256 _idp = LinealMilestones(_milestoneAddress).idp();
 
-        // 2. Aplicar validación de emisión (Condición LCL)
-        require(_alpha >= 93, "LCL: Liquidez insuficiente (alpha < 0.93).");
-        // 3. Aplicar validación de desbloqueo (Condición IDP)
+        // 1. Ejecutar política de defensa LCL de forma interna si Alpha es bajo
+        if (_alpha < 93e16) {
+            _enforceLCLPolicy(_linealSwap, _tokenAddress, _incomeToken, _availableIncomeForBuyback);
+        }
+
+        // 2. Validaciones estrictas de emisión y desempeño
+        require(_alpha >= 93e16, "LCL: Liquidez insuficiente (alpha < 0.93).");
         require(_idp >= 66, "IDP: Desempeno bajo (IDP < 0.66).");
 
-        // 4. Calcular el monto final de desbloqueo
-        uint256 unlockAmount = _calculateUnlock(_alpha, _idp);
+        // 3. Calcular el monto final de desbloqueo con la escala corregida
+        uint256 unlockAmount = _calculateUnlock(_baseEmissionAmount, _alpha, _idp);
 
-        // Asegurar que no se exceda el suministro restante
-
-        // 5. Liberar tokens desde la reserva
+        // 4. Liberar tokens si el resultado es mayor a cero
         if (unlockAmount > 0) {
             LinealToken(_tokenAddress).mint(_recipient, unlockAmount);
             LinealRouter(_recipient).distributeRevenue(unlockAmount);
@@ -184,6 +191,32 @@ contract LinealLiquidity is LinealQorum, Pausable {
         emit UnlockExecuted(unlockAmount, _alpha, _idp);
     }
 
+    /**
+     * @notice Controlador LCL interno: evalúa Alpha y usa el balance del propio contrato como reserva para Buyback & Burn.
+     */
+    function _enforceLCLPolicy(
+        address _linealSwap,
+        address _tokenAddress,
+        address _incomeToken
+    ) internal {
+        uint256 _alpha = _calculateAlpha(_linealSwap, _tokenAddress);
+
+        // Si Alpha cae por debajo del umbral crítico (0.93 escalado a 18 decimales: 93e16)[cite: 15]
+        if (_alpha < 93e16) {
+            // El contrato mismo es la reserva, consultamos su propio balance disponible
+            uint256 contractBalance = IERC20(_incomeToken).balanceOf(address(this));
+
+            if (contractBalance > 0) {
+                // Opcional: puedes definir un porcentaje de uso del balance (ej. 5% como especifica el LCL Controller en el paper)[cite: 13, 14]
+                // o usar el total disponible según la severidad de la caída.
+                uint256 incomeToSpend = (contractBalance * 5) / 100; // 5% de la reserva disponible
+
+                if (incomeToSpend > 0) {
+                    _executeBuybackAndBurn(incomeToSpend, _tokenAddress, _linealSwap, _incomeToken);
+                }
+            }
+        }
+    }
 
     /**
      * @dev Compra tokens QORUMS y los quema (Buyback & Burn).

@@ -382,6 +382,40 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit BankTransfer(fromAccount, destBank, toAccount, tokenAddr, amount, fee);
     }
 
+    function individualTransferToBank(
+        address destBank,
+        bytes32 toAccount,
+        address tokenAddr,
+        uint256 amount
+    ) external nonReentrant {
+        if (destBank == address(0) || destBank == address(this)) revert Bank_InvalidAddress();
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (amount == 0) revert Bank_ZeroAmount();
+        if (!IBankDeposit(destBank).isTokenSupported(tokenAddr)) revert Bank_TokenNotSupported();
+        bytes32 fromAccount = accountOf(msg.sender);
+        if (accountBalances[fromAccount][tokenAddr] < amount) revert Bank_InsufficientBalance();
+        uint256 fee = 0;
+        if (fromAccount != rewardsAccountId) {
+            fee = (amount * rewardsBps) / BPS_DENOMINATOR;
+        }
+        uint256 net = amount - fee;
+        if (net == 0) revert Bank_ZeroAmount();
+
+        // Efectos primero
+        accountBalances[fromAccount][tokenAddr] -= amount;
+        if (fee > 0) {
+            accountBalances[rewardsAccountId][tokenAddr] += fee;
+            emit RewardsFeeCharged(fromAccount, rewardsAccountId, tokenAddr, fee);
+        }
+
+        // Interacción
+        IERC20 t = IERC20(tokenAddr);
+        t.forceApprove(destBank, net);
+        IBankDeposit(destBank).deposit(toAccount, tokenAddr, net);
+        t.forceApprove(destBank, 0);
+
+        emit BankTransfer(fromAccount, destBank, toAccount, tokenAddr, amount, fee);
+    }
     // ───────────── Gestor de transacciones ─────────────
 
     /**
