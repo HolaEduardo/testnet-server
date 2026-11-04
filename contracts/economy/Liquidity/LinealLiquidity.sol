@@ -172,7 +172,7 @@ contract LinealLiquidity is LinealQorum, Pausable {
 
         // 1. Ejecutar política de defensa LCL de forma interna si Alpha es bajo
         if (_alpha < 93e16) {
-            _enforceLCLPolicy(_linealSwap, _tokenAddress, _incomeToken, _availableIncomeForBuyback);
+            _enforceLCLPolicy(_linealSwap, _tokenAddress, _incomeToken);
         }
 
         // 2. Validaciones estrictas de emisión y desempeño

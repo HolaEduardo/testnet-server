@@ -389,11 +389,12 @@ contract LinealBank is Ownable, ReentrancyGuard {
         uint256 amount
     ) external nonReentrant {
         if (destBank == address(0) || destBank == address(this)) revert Bank_InvalidAddress();
-        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
         if (amount == 0) revert Bank_ZeroAmount();
-        if (!IBankDeposit(destBank).isTokenSupported(tokenAddr)) revert Bank_TokenNotSupported();
         bytes32 fromAccount = accountOf(msg.sender);
+        if (!activeSubAccounts[fromAccount]) revert InvalidSubAccount();
+        if (!IBankDeposit(destBank).isTokenSupported(tokenAddr)) revert Bank_TokenNotSupported();
         if (accountBalances[fromAccount][tokenAddr] < amount) revert Bank_InsufficientBalance();
+
         uint256 fee = 0;
         if (fromAccount != rewardsAccountId) {
             fee = (amount * rewardsBps) / BPS_DENOMINATOR;
