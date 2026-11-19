@@ -22,40 +22,13 @@ function isAllowedHost(value?: string | null): boolean {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Necesario si estás detrás de nginx / cloudflare / load balancer
-  // para que Host y X-Forwarded-Host sean confiables
-  app.getHttpAdapter().getInstance().set('trust proxy', true);
-
-  // 1) CORS: solo orígenes *.qorum.one
   app.enableCors({
-    origin: (origin, callback) => {
-      // Sin Origin = peticiones server-to-server / curl; el guard de abajo decide
-      if (!origin) return callback(null, true);
-      if (isAllowedHost(origin)) return callback(null, true);
-      return callback(new Error('Origen no permitido por CORS'), false);
-    },
+    origin: true,
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'q-institution-id'],
     credentials: true,
   });
 
-  // 2) Guard de dominio: valida el header Host (a qué dominio llegó la petición)
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    const host = (req.headers['x-forwarded-host'] as string) || req.headers.host;
-    const origin = req.headers.origin as string | undefined;
-
-    // El Host debe ser *.qorum.one
-    if (!isAllowedHost(host)) {
-      return res.status(403).json({ message: 'Dominio no permitido' });
-    }
-
-    // Si viene Origin (navegador), también debe ser *.qorum.one
-    if (origin && !isAllowedHost(origin)) {
-      return res.status(403).json({ message: 'Origen no permitido' });
-    }
-
-    next();
-  });
-
-  // Aumentar límites para bytecodes grandes (Seguridad Bancaria)
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
 

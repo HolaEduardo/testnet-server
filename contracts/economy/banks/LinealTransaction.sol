@@ -468,3 +468,5 @@ contract LinealTransactions is LinealQantum {
         return transferHistory.length;
     }
 }
+
+/// @notice Low Life, High Tech - Todos los derechos reservados.

@@ -1,6 +1,26 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.30;
 
+/**
+ * @title LinealQorum
+ * @author NeoQuor - Lineal Qorum Fundation
+ * @notice Sistema multi-firma tripartito (máquinas, instituciones y humanos).
+ *
+ * @dev Cambios respecto a la versión anterior:
+ *  1. La recuperación de firmantes exige las TRES capas (igual que `confirm`), más un mínimo
+ *     total de confirmaciones (`recoveryQuorum`). Antes bastaba con `recoveryQuorum` firmantes
+ *     de cualquier capa.
+ *  2. `signerEpoch`: se incrementa en cada rotación y entra en el hash de las acciones y de las
+ *     propuestas. Las confirmaciones reunidas antes de una rotación dejan de ser válidas.
+ *  3. Las propuestas de recuperación caducan (`RECOVERY_WINDOW`) y se pueden cancelar
+ *     (`cancelRecovery`, rol guardian) durante la demora.
+ *  4. `setGuardian` requiere quórum de las tres capas.
+ *  5. Validaciones: umbral mínimo de mayoría estricta, máximo de firmantes por capa, sin
+ *     duplicados entre capas, `recoveryQuorum` acotado, capa humana opcional y coherente.
+ *
+ * @dev IMPORTANTE: el contrato verifica direcciones, no independencia. Que una misma entidad no
+ *      controle firmantes de varias capas es un requisito operativo, no algo que el código imponga.
+ */
 abstract contract LinealQorum {
     // 1 = Machine, 2 = Institution, 3 = Human
     mapping(address => uint8) public signerType;
@@ -26,8 +46,18 @@ abstract contract LinealQorum {
 
     mapping(string => uint256) public actionNonce;
 
+    /// @notice Mínimo de confirmaciones totales (sumadas las tres capas) para ejecutar una recuperación.
     uint256 public recoveryQuorum;
+
+    /// @notice Se incrementa en cada rotación de firmantes. Invalida acciones y propuestas anteriores.
+    uint256 public signerEpoch;
+
+    /// @notice Contador de propuestas de recuperación; hace único cada `recoveryHash`.
+    uint256 public recoveryCount;
+
     uint256 public constant RECOVERY_DELAY = 2 hours;
+    uint256 public constant RECOVERY_WINDOW = 7 days;
+    uint256 public constant MAX_SIGNERS_PER_LAYER = 50;
 
     struct RecoveryProposal {
         address[] newMachines;
@@ -37,9 +67,28 @@ abstract contract LinealQorum {
         uint256 newRequiredInstitutions;
         uint256 newRequiredHumans;
         uint256 proposedAt;
+        uint256 epoch;
         uint256 confirmations;
+        uint256 machineVotes;
+        uint256 institutionVotes;
+        uint256 humanVotes;
         bool executed;
+        bool cancelled;
         mapping(address => bool) confirmedBy;
+    }
+
+    struct RecoveryInfo {
+        uint256 proposedAt;
+        uint256 epoch;
+        uint256 confirmations;
+        uint256 machineVotes;
+        uint256 institutionVotes;
+        uint256 humanVotes;
+        uint256 newRequiredMachines;
+        uint256 newRequiredInstitutions;
+        uint256 newRequiredHumans;
+        bool executed;
+        bool cancelled;
     }
 
     mapping(bytes32 => RecoveryProposal) private _recoveryProposals;
@@ -51,7 +100,8 @@ abstract contract LinealQorum {
     event QuantumCommitmentUpdated(address indexed signer, bytes32 commitment);
     event RecoveryProposed(bytes32 indexed recoveryHash, address indexed proposer);
     event RecoveryConfirmed(bytes32 indexed recoveryHash, address indexed confirmer, uint256 confirmations);
-    event RecoveryExecuted(bytes32 indexed recoveryHash);
+    event RecoveryExecuted(bytes32 indexed recoveryHash, uint256 newEpoch);
+    event RecoveryCancelled(bytes32 indexed recoveryHash, address indexed by);
 
     modifier onlyQorum() {
         require(signerType[msg.sender] != 0, "LQ: not signer");
@@ -78,24 +128,29 @@ abstract contract LinealQorum {
         uint256 _requiredOperators,
         uint256 _recoveryQuorum
     ) {
-        require(_requiredQorumServers > 0 && _qorumServers.length >= _requiredQorumServers, "LQ: invalid machines req");
-        require(_requiredInstitutionsServers > 0 && _institutionsServers.length >= _requiredInstitutionsServers, "LQ: invalid inst req");
-        require(_recoveryQuorum > 0, "LQ: invalid recovery quorum");
+        _validateLayer(_qorumServers, _requiredQorumServers, false);
+        _validateLayer(_institutionsServers, _requiredInstitutionsServers, false);
+        _validateLayer(_operators, _requiredOperators, true);
+
+        uint256 total = _qorumServers.length + _institutionsServers.length + _operators.length;
+        require(_recoveryQuorum > 0 && _recoveryQuorum <= total, "LQ: invalid recovery quorum");
 
         requiredMachines = _requiredQorumServers;
         requiredInstitutions = _requiredInstitutionsServers;
+        requiredHumans = _requiredOperators;
         recoveryQuorum = _recoveryQuorum;
-
-        if (_operators.length > 0) {
-            require(_requiredOperators > 0 && _operators.length >= _requiredOperators, "LQ: invalid humans req");
-            requiredHumans = _requiredOperators;
-        }
 
         _addSigners(_qorumServers, 1, machines);
         _addSigners(_institutionsServers, 2, institutions);
         _addSigners(_operators, 3, humans);
     }
 
+    // ═════════════ RECUPERACIÓN DE FIRMANTES ═════════════
+
+    /**
+     * @notice Propone un nuevo conjunto de firmantes. El proponente cuenta como primera confirmación.
+     * @dev La capa humana es opcional: si `_newHumans` está vacío, `_newRequiredHumans` debe ser 0.
+     */
     function proposeRecovery(
         address[] memory _newMachines,
         uint256 _newRequiredMachines,
@@ -104,13 +159,16 @@ abstract contract LinealQorum {
         address[] memory _newHumans,
         uint256 _newRequiredHumans
     ) external onlyQorum returns (bytes32 recoveryHash) {
-        require(_newRequiredMachines > 0 && _newMachines.length >= _newRequiredMachines, "LQ: invalid machines");
-        require(_newRequiredInstitutions > 0 && _newInstitutions.length >= _newRequiredInstitutions, "LQ: invalid inst");
-        require(_newRequiredHumans > 0 && _newHumans.length >= _newRequiredHumans, "LQ: invalid humans");
+        _validateLayer(_newMachines, _newRequiredMachines, false);
+        _validateLayer(_newInstitutions, _newRequiredInstitutions, false);
+        _validateLayer(_newHumans, _newRequiredHumans, true);
+        _validateSigners(_newMachines, _newInstitutions, _newHumans);
 
-        _validateAddresses(_newMachines);
-        _validateAddresses(_newInstitutions);
-        _validateAddresses(_newHumans);
+        // El quórum de recuperación debe seguir siendo alcanzable con el nuevo conjunto
+        require(
+            recoveryQuorum <= _newMachines.length + _newInstitutions.length + _newHumans.length,
+            "LQ: recovery quorum unreachable"
+        );
 
         recoveryHash = keccak256(abi.encode(
             _newMachines,
@@ -120,7 +178,9 @@ abstract contract LinealQorum {
             _newHumans,
             _newRequiredHumans,
             address(this),
-            block.chainid
+            block.chainid,
+            signerEpoch,
+            recoveryCount++
         ));
 
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
@@ -133,31 +193,34 @@ abstract contract LinealQorum {
         proposal.newRequiredInstitutions = _newRequiredInstitutions;
         proposal.newRequiredHumans = _newRequiredHumans;
         proposal.proposedAt = block.timestamp;
-        proposal.confirmations = 1;
-        proposal.confirmedBy[msg.sender] = true;
+        proposal.epoch = signerEpoch;
+
+        _registerRecoveryVote(proposal);
 
         emit RecoveryProposed(recoveryHash, msg.sender);
-        emit RecoveryConfirmed(recoveryHash, msg.sender, 1);
+        emit RecoveryConfirmed(recoveryHash, msg.sender, proposal.confirmations);
     }
 
     function confirmRecovery(bytes32 recoveryHash) external onlyQorum {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
-        require(proposal.proposedAt != 0, "LQ: proposal not found");
-        require(!proposal.executed, "LQ: already executed");
+        _requireActiveProposal(proposal);
         require(!proposal.confirmedBy[msg.sender], "LQ: already confirmed");
 
-        proposal.confirmedBy[msg.sender] = true;
-        proposal.confirmations++;
+        _registerRecoveryVote(proposal);
 
         emit RecoveryConfirmed(recoveryHash, msg.sender, proposal.confirmations);
     }
 
     function executeRecovery(bytes32 recoveryHash) external onlyQorum {
         RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
-        require(proposal.proposedAt != 0, "LQ: not found");
-        require(!proposal.executed, "LQ: already executed");
-        require(proposal.confirmations >= recoveryQuorum, "LQ: insufficient confirmations");
+        _requireActiveProposal(proposal);
         require(block.timestamp >= proposal.proposedAt + RECOVERY_DELAY, "LQ: delay not passed");
+
+        // Las tres capas deben aprobar, además del mínimo total
+        require(proposal.machineVotes >= requiredMachines, "LQ: machines quorum");
+        require(proposal.institutionVotes >= requiredInstitutions, "LQ: institutions quorum");
+        require(proposal.humanVotes >= requiredHumans, "LQ: humans quorum");
+        require(proposal.confirmations >= recoveryQuorum, "LQ: insufficient confirmations");
 
         proposal.executed = true;
 
@@ -173,15 +236,39 @@ abstract contract LinealQorum {
         requiredInstitutions = proposal.newRequiredInstitutions;
         requiredHumans = proposal.newRequiredHumans;
 
-        emit RecoveryExecuted(recoveryHash);
+        // Invalida acciones y propuestas pendientes de la época anterior
+        signerEpoch++;
+
+        emit RecoveryExecuted(recoveryHash, signerEpoch);
     }
 
-    function setGuardian(address _newGuardian) external virtual onlyQorum {
+    /**
+     * @notice El guardian puede vetar una propuesta de recuperación pendiente.
+     * @dev El guardian debería ser un contrato (multisig o timelock) o una dirección que el quórum
+     *      pueda reemplazar con `setGuardian`, para que no sea un punto único de bloqueo.
+     */
+    function cancelRecovery(bytes32 recoveryHash) external onlyGuardian {
+        RecoveryProposal storage proposal = _recoveryProposals[recoveryHash];
+        require(proposal.proposedAt != 0, "LQ: proposal not found");
+        require(!proposal.executed, "LQ: already executed");
+        require(!proposal.cancelled, "LQ: already cancelled");
+
+        proposal.cancelled = true;
+        emit RecoveryCancelled(recoveryHash, msg.sender);
+    }
+
+    // ═════════════ GUARDIAN ═════════════
+
+    /// @notice Cambia el guardian. Requiere quórum de las tres capas (como cualquier acción).
+    function setGuardian(address _newGuardian) external virtual {
         require(_newGuardian != address(0), "LQ: invalid guardian");
+        bytes32 txHash = _computeActionHash("setGuardian", abi.encode(_newGuardian));
+        if (!confirm(txHash, "setGuardian")) return;
         guardian = _newGuardian;
         emit GuardianUpdated(_newGuardian);
     }
 
+    // ═════════════ CONFIRMACIONES DE ACCIONES ═════════════
 
     function confirmServers(
         bytes32 txHash,
@@ -260,6 +347,7 @@ abstract contract LinealQorum {
         return false;
     }
 
+    /// @dev Incluye `signerEpoch`: tras una rotación, las confirmaciones anteriores no cuentan.
     function _computeActionHash(
         string memory actionType,
         bytes memory params
@@ -269,8 +357,43 @@ abstract contract LinealQorum {
             address(this),
             block.chainid,
             keccak256(params),
-            actionNonce[actionType]
+            actionNonce[actionType],
+            signerEpoch
         ));
+    }
+
+    // ═════════════ VISTAS ═════════════
+
+    function getRecoveryProposal(bytes32 recoveryHash) external view returns (RecoveryInfo memory info) {
+        RecoveryProposal storage p = _recoveryProposals[recoveryHash];
+        require(p.proposedAt != 0, "LQ: proposal not found");
+        info = RecoveryInfo({
+            proposedAt: p.proposedAt,
+            epoch: p.epoch,
+            confirmations: p.confirmations,
+            machineVotes: p.machineVotes,
+            institutionVotes: p.institutionVotes,
+            humanVotes: p.humanVotes,
+            newRequiredMachines: p.newRequiredMachines,
+            newRequiredInstitutions: p.newRequiredInstitutions,
+            newRequiredHumans: p.newRequiredHumans,
+            executed: p.executed,
+            cancelled: p.cancelled
+        });
+    }
+
+    function getRecoverySigners(bytes32 recoveryHash)
+    external
+    view
+    returns (address[] memory, address[] memory, address[] memory)
+    {
+        RecoveryProposal storage p = _recoveryProposals[recoveryHash];
+        require(p.proposedAt != 0, "LQ: proposal not found");
+        return (p.newMachines, p.newInstitutions, p.newHumans);
+    }
+
+    function hasConfirmedRecovery(bytes32 recoveryHash, address account) external view returns (bool) {
+        return _recoveryProposals[recoveryHash].confirmedBy[account];
     }
 
     function _isSigner(address account) public view returns (bool) {
@@ -289,6 +412,62 @@ abstract contract LinealQorum {
         return signerType[account] == 3;
     }
 
+    // ═════════════ INTERNAS ═════════════
+
+    function _requireActiveProposal(RecoveryProposal storage proposal) private view {
+        require(proposal.proposedAt != 0, "LQ: proposal not found");
+        require(!proposal.executed, "LQ: already executed");
+        require(!proposal.cancelled, "LQ: cancelled");
+        require(proposal.epoch == signerEpoch, "LQ: stale proposal");
+        require(block.timestamp <= proposal.proposedAt + RECOVERY_WINDOW, "LQ: proposal expired");
+    }
+
+    function _registerRecoveryVote(RecoveryProposal storage proposal) private {
+        proposal.confirmedBy[msg.sender] = true;
+        proposal.confirmations++;
+
+        uint8 sType = signerType[msg.sender];
+        if (sType == 1) {
+            proposal.machineVotes++;
+        } else if (sType == 2) {
+            proposal.institutionVotes++;
+        } else {
+            proposal.humanVotes++;
+        }
+    }
+
+    /// @dev Mayoría estricta, máximo de firmantes y coherencia de la capa opcional.
+    function _validateLayer(address[] memory accounts, uint256 required, bool optional) private pure {
+        if (accounts.length == 0) {
+            require(optional && required == 0, "LQ: empty layer");
+            return;
+        }
+        require(accounts.length <= MAX_SIGNERS_PER_LAYER, "LQ: too many signers");
+        require(required > 0 && required <= accounts.length, "LQ: invalid required");
+        require(required * 2 > accounts.length, "LQ: threshold below majority");
+    }
+
+    /// @dev Sin direcciones cero ni duplicados, dentro de cada capa y entre capas.
+    function _validateSigners(
+        address[] memory a,
+        address[] memory b,
+        address[] memory c
+    ) private pure {
+        uint256 total = a.length + b.length + c.length;
+        address[] memory all = new address[](total);
+        uint256 k;
+        for (uint256 i = 0; i < a.length; i++) all[k++] = a[i];
+        for (uint256 i = 0; i < b.length; i++) all[k++] = b[i];
+        for (uint256 i = 0; i < c.length; i++) all[k++] = c[i];
+
+        for (uint256 i = 0; i < total; i++) {
+            require(all[i] != address(0), "LQ: zero address proposed");
+            for (uint256 j = i + 1; j < total; j++) {
+                require(all[i] != all[j], "LQ: duplicate proposed");
+            }
+        }
+    }
+
     function _addSigners(address[] memory accounts, uint8 typeId, address[] storage storageArray) private {
         for (uint256 i = 0; i < accounts.length; i++) {
             address acc = accounts[i];
@@ -303,15 +482,10 @@ abstract contract LinealQorum {
         for (uint256 i = 0; i < storageArray.length; i++) {
             signerType[storageArray[i]] = 0;
         }
-        uint256 len = storageArray.length;
-        for (uint256 i = 0; i < len; i++) {
+        while (storageArray.length > 0) {
             storageArray.pop();
         }
     }
-
-    function _validateAddresses(address[] memory accounts) private pure {
-        for (uint256 i = 0; i < accounts.length; i++) {
-            require(accounts[i] != address(0), "LQ: zero address proposed");
-        }
-    }
 }
+
+/// @notice Low Life, High Tech - Todos los derechos reservados.

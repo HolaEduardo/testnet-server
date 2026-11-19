@@ -300,3 +300,5 @@ abstract contract LinealQantum {
         return false;
     }
 }
+
+/// @notice Low Life, High Tech - Todos los derechos reservados.

@@ -9,12 +9,18 @@ import "../token/LinealToken.sol";
 
 /**
  * @title LinealBank
- * @author NeoQuor - Lineal Qorum Protocol
- * @notice Custodia de VARIOS tokens ERC20 por subcuentas para una Institución.
+ * @author NeoQuor - Lineal Qorum Fundation
+ * @notice Custodia de tokens ERC20 por subcuentas para una Institución.
  * Cada subcuenta lleva un saldo independiente por token.
  * Cada transferencia interna paga un fee (en bps) que se acredita a la subcuenta de rewards,
  * en el mismo token que se transfiere.
  * Las cuentas personales de ciudadanos solo pueden ser movidas por su dueño.
+ *
+ * FLUJOS PRINCIPALES:
+ * - Depósitos: solo tokens habilitados por la Institución (whitelist de tokens).
+ * - Retiros: liberación hacia el exterior (institución o ciudadano dueño de la cuenta).
+ * - Transferencias internas: entre subcuentas del mismo banco, con fee de rewards.
+ * - Transferencias entre bancos: acreditadas vía `deposit` del banco destino.
  *
  * @dev Solo se aceptan DEPÓSITOS de tokens habilitados por la Institución (lista blanca).
  * Deshabilitar un token bloquea depósitos nuevos, pero NO bloquea retiros ni transferencias:
@@ -24,32 +30,46 @@ import "../token/LinealToken.sol";
 contract LinealBank is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
+    // === STATE: CONSTANTS & IMMUTABLES ===
+
+    /// @notice Base de cálculo de los basis points (100% = 10000 bps).
     uint256 public constant BPS_DENOMINATOR = 10000;
 
-    // Institución dueña de este banco
+    /// @notice Institución dueña de este banco.
     address public immutable institutionAddress;
 
-    // Porcentaje de fee sobre cada transferencia interna (basis points, base 10000)
+    /// @notice Porcentaje de fee sobre cada transferencia interna (basis points, base 10000).
     uint256 public immutable rewardsBps;
 
-    // Subcuenta que recibe el fee de rewards
+    // === STATE: ACCOUNTS & TOKEN WHITELIST ===
+
+    /// @notice Subcuenta que recibe el fee de rewards.
     bytes32 public rewardsAccountId;
 
-    // accountId => token => balance en unidades del token
+    /// @notice Saldo por subcuenta y token, en unidades del token.
     mapping(bytes32 => mapping(address => uint256)) public accountBalances;
 
-    // Tokens habilitados para depósito
+    /// @notice Tokens habilitados para depósito.
     mapping(address => bool) public supportedToken;
+    /// @dev Registro interno de tokens ya agregados a `_tokenList`.
     mapping(address => bool) private _listed;
+    /// @dev Tokens registrados (habilitados o no).
     address[] private _tokenList;
 
+    /// @notice Subcuentas activas del banco.
     mapping(bytes32 => bool) public activeSubAccounts;
+    /// @notice Listado de subcuentas creadas (para paneles y apps).
     bytes32[] public subAccountIds;
 
-    // accountId => true si es la cuenta personal de un ciudadano (la directiva no puede moverla)
+    /// @notice Subcuentas personales de ciudadanos (la directiva no puede moverlas).
     mapping(bytes32 => bool) public personalAccount;
 
+    // === STATE: TRANSACTION MANAGER ===
+
+    /// @notice Dirección autorizada a ejecutar liberaciones basadas en transacciones.
     address public transactionManager;
+
+    // === EVENTS ===
 
     event TokenSupportChanged(address indexed token, bool supported);
     event TokenDeposited(bytes32 indexed accountId, address indexed depositor, address indexed token, uint256 amount);
@@ -76,6 +96,8 @@ contract LinealBank is Ownable, ReentrancyGuard {
         uint256 fee
     );
 
+    // === ERRORS ===
+
     error InvalidSubAccount();
     error Bank_Unauthorized();
     error Bank_InvalidAccount();
@@ -91,6 +113,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
     error Bank_TokenNotSupported();
 
     /**
+     * @notice Despliega el banco y crea su subcuenta de rewards.
      * @param _institutionAddress Dueño del banco.
      * @param _rewardsBps         Fee de rewards por transferencia interna (ej. 100 = 1%).
      */
@@ -110,13 +133,14 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit RewardsAccountSet(id);
     }
 
-    // ───────────── Tokens soportados ─────────────
+    // === TOKEN SUPPORT ===
 
     /// @notice Habilita o deshabilita depósitos de un token. Los saldos existentes no se afectan.
     function setTokenSupport(address tokenAddr, bool supported) external onlyOwner {
         _setTokenSupport(tokenAddr, supported);
     }
 
+    /// @dev Registra el token en `_tokenList` la primera vez y actualiza el flag de soporte.
     function _setTokenSupport(address tokenAddr, bool supported) internal {
         if (tokenAddr == address(0)) revert Bank_InvalidToken();
         supportedToken[tokenAddr] = supported;
@@ -132,7 +156,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         return supportedToken[tokenAddr];
     }
 
-    // ───────────── Creación de cuentas ─────────────
+    // === ACCOUNT CREATION ===
 
     /// @notice Crea una subcuenta de la institución (movible por el quórum).
     function createSubAccount(string calldata accountName) external onlyOwner returns (bytes32 accountId) {
@@ -146,6 +170,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit PersonalAccountCreated(accountId);
     }
 
+    /// @dev Genera un ID determinístico y lo registra como subcuenta activa.
     function _createSubAccount(string memory accountName) internal returns (bytes32 accountId) {
         accountId = keccak256(
             abi.encodePacked(accountName, address(this), block.timestamp, subAccountIds.length)
@@ -156,7 +181,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit SubAccountCreated(accountId, accountName);
     }
 
-    // ───────────── Configuración ─────────────
+    // === CONFIGURATION ===
 
     /**
      * @notice Cambia la subcuenta que recibe los rewards (debe existir y no ser personal).
@@ -168,13 +193,14 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit RewardsAccountSet(accountId);
     }
 
+    /// @notice Define la dirección autorizada a ejecutar `executeTransactionRelease`.
     function setTransactionManager(address _manager) external onlyOwner {
         if (_manager == address(0)) revert Bank_InvalidAddress();
         transactionManager = _manager;
         emit TransactionManagerSet(_manager);
     }
 
-    // ───────────── Depósitos ─────────────
+    // === DEPOSITS ===
 
     /**
      * @notice Deposita un token ERC20 habilitado en una subcuenta del banco.
@@ -188,6 +214,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         if (amount == 0) revert Bank_ZeroAmount();
 
         IERC20 t = IERC20(tokenAddr);
+        // Se mide el delta real: algunos tokens descuentan comisión en el transfer.
         uint256 balanceBefore = t.balanceOf(address(this));
         t.safeTransferFrom(msg.sender, address(this), amount);
         uint256 received = t.balanceOf(address(this)) - balanceBefore;
@@ -198,7 +225,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit TokenDeposited(accountId, msg.sender, tokenAddr, received);
     }
 
-    // ───────────── Retiros ─────────────
+    // === WITHDRAWALS (RELEASE) ===
 
     /**
      * @notice Libera tokens de una subcuenta de la institución hacia el exterior.
@@ -223,6 +250,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         _release(accountId, tokenAddr, to, amount, bytes32("citizen"));
     }
 
+    /// @dev Debita el saldo interno y transfiere el token al destino.
     function _release(
         bytes32 accountId,
         address tokenAddr,
@@ -241,7 +269,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit TokenReleased(accountId, msg.sender, to, tokenAddr, amount, reason);
     }
 
-    // ───────────── Transferencias internas ─────────────
+    // === INTERNAL TRANSFERS ===
 
     /**
      * @notice Mueve tokens entre dos subcuentas, ordenado por la Institución (multisig).
@@ -259,6 +287,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         _internalTransfer(fromAccount, toAccount, tokenAddr, amount);
     }
 
+    /// @notice Igual que `internalTransfer` pero sin fee de rewards.
     function zeroFeeInternalTransfer(
         bytes32 fromAccount,
         bytes32 toAccount,
@@ -288,6 +317,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         return id;
     }
 
+    /// @dev Transferencia interna con fee de rewards (excepto si participa la cuenta de rewards).
     function _internalTransfer(
         bytes32 fromAccount,
         bytes32 toAccount,
@@ -299,6 +329,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         if (amount == 0) revert Bank_ZeroAmount();
         if (accountBalances[fromAccount][tokenAddr] < amount) revert Bank_InsufficientBalance();
 
+        // El fee solo aplica entre cuentas que no sean la de rewards.
         uint256 fee = 0;
         if (fromAccount != rewardsAccountId && toAccount != rewardsAccountId) {
             fee = (amount * rewardsBps) / BPS_DENOMINATOR;
@@ -315,6 +346,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit InternalTransfer(fromAccount, toAccount, tokenAddr, amount);
     }
 
+    /// @dev Transferencia interna sin fee de rewards.
     function _zeroFeeInternalTransfer(
         bytes32 fromAccount,
         bytes32 toAccount,
@@ -331,7 +363,8 @@ contract LinealBank is Ownable, ReentrancyGuard {
 
         emit InternalTransfer(fromAccount, toAccount, tokenAddr, amount);
     }
-    // ───────────── Transferencias entre bancos ─────────────
+
+    // === CROSS-BANK TRANSFERS ===
 
     /**
      * @notice Envía fondos de una subcuenta de ESTE banco a una subcuenta de OTRO banco.
@@ -382,6 +415,11 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit BankTransfer(fromAccount, destBank, toAccount, tokenAddr, amount, fee);
     }
 
+    /**
+     * @notice El ciudadano envía fondos desde SU subcuenta de ESTE banco a otro banco.
+     * @dev Aplica el mismo fee de rewards que `transferToBank`. Resuelve la subcuenta de origen
+     * a partir del perfil del `msg.sender`.
+     */
     function individualTransferToBank(
         address destBank,
         bytes32 toAccount,
@@ -409,7 +447,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
             emit RewardsFeeCharged(fromAccount, rewardsAccountId, tokenAddr, fee);
         }
 
-        // Interacción
+        // Interacción: aprobar solo `net`, depositar en el banco destino y limpiar la aprobación
         IERC20 t = IERC20(tokenAddr);
         t.forceApprove(destBank, net);
         IBankDeposit(destBank).deposit(toAccount, tokenAddr, net);
@@ -417,7 +455,8 @@ contract LinealBank is Ownable, ReentrancyGuard {
 
         emit BankTransfer(fromAccount, destBank, toAccount, tokenAddr, amount, fee);
     }
-    // ───────────── Gestor de transacciones ─────────────
+
+    // === TRANSACTION MANAGER EXECUTION ===
 
     /**
      * @notice Ejecuta la liberación basada en una transacción validada por el gestor.
@@ -428,7 +467,7 @@ contract LinealBank is Ownable, ReentrancyGuard {
         if (msg.sender != transactionManager) revert Bank_Unauthorized();
 
         (address to, address tokenAddr, uint256 amount, bool executed, bytes32 fromAccount) =
-                                ILinealTransactions(transactionManager).getTransactionForBank(txId);
+            ILinealTransactions(transactionManager).getTransactionForBank(txId);
 
         if (!executed) revert Bank_TransactionNotExecuted();
         if (personalAccount[fromAccount]) revert Bank_PersonalAccount();
@@ -442,17 +481,18 @@ contract LinealBank is Ownable, ReentrancyGuard {
         emit TokenReleased(fromAccount, msg.sender, to, tokenAddr, amount, txId);
     }
 
-    // ───────────── Vistas ─────────────
+    // === VIEW FUNCTIONS ===
 
+    /// @notice Saldo de una subcuenta para un token específico.
     function accountBalance(bytes32 accountId, address tokenAddr) external view returns (uint256) {
         return accountBalances[accountId][tokenAddr];
     }
 
     /// @notice Saldos de una subcuenta en todos los tokens registrados (para paneles y apps).
     function accountBalancesAll(bytes32 accountId)
-    external
-    view
-    returns (address[] memory tokens, uint256[] memory balances)
+        external
+        view
+        returns (address[] memory tokens, uint256[] memory balances)
     {
         uint256 n = _tokenList.length;
         tokens = new address[](n);
@@ -474,6 +514,9 @@ contract LinealBank is Ownable, ReentrancyGuard {
     }
 }
 
+// === MINIMAL INTERFACES ===
+
+/// @notice Mínima interfaz de LinealTransactions para leer transacciones validadas.
 interface ILinealTransactions {
     function getTransactionForBank(bytes32 txId) external view returns (
         address to,
@@ -499,3 +542,5 @@ interface IBankDeposit {
     function isTokenSupported(address token) external view returns (bool);
     function deposit(bytes32 accountId, address token, uint256 amount) external;
 }
+
+/// @notice Low Life, High Tech - Todos los derechos reservados.

@@ -10,8 +10,7 @@ Antes de interactuar con el contrato, cada firmante (**Signer**) debe generar su
    - En Remix/Ethers.js: `ethers.utils.keccak256(ethers.utils.toUtf8Bytes("tu_secreto"))`
 
 ## 2. Fase de Registro (On-chain)
-El firmante debe registrar su compromiso en el contrato `MultiSigBase` (o el contrato que lo herede, como `RolesContract`).
-
+El firmante debe registrar su compromiso en el contrato `LinealQantum.sol` o el contrato que lo herede
 - **Función:** `setQuantumCommitment(bytes32 _hash)`
 - **Acción:** Envía el hash generado en la fase anterior.
 - **Resultado:** Tu dirección de wallet queda vinculada a ese hash. Nadie conoce tu secreto todavía, solo su huella digital.

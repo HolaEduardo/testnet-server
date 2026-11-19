@@ -1,5 +1,6 @@
 import { Controller, Post, Body, Headers, BadRequestException } from '@nestjs/common';
 import { OperationService } from '../services/signingServices/operation.service';
+
 @Controller('/operation')
 export class InstitutionalController {
 
@@ -7,7 +8,7 @@ export class InstitutionalController {
     private readonly operationSenderService: OperationService
   ) { }
 
-  @Post('/send-operation')
+  @Post('/only-qorum')
   async sendInstitutionalOperation(
     @Headers('q-user-token') userToken: string,
     @Headers('q-server-token') serverToken: string,
@@ -23,7 +24,7 @@ export class InstitutionalController {
     return await this.operationSenderService.execute(institutionId, serverToken, userToken, args, contractName, contractAddress, functionName);
   }
 
-  @Post('/send-only-servers')
+  @Post('/only-servers')
   async sendOnlyServers(
     @Headers('q-server-token') serverToken: string,
     @Headers('q-institution-id') institutionId: string,
@@ -38,8 +39,8 @@ export class InstitutionalController {
     return await this.operationSenderService.executeOnlyServers(institutionId, serverToken, args, contractName, contractAddress, functionName);
   }
 
-  @Post('/send-transaction')
-  async sendTransaction(
+  @Post('/userOperation')
+  async userOperation(
     @Headers('q-server-token') serverToken: string,
     @Headers('q-institution-id') institutionId: string,
     @Body('contractAddress') contractAddress: string,
@@ -54,20 +55,6 @@ export class InstitutionalController {
   }
 
 
-
-  @Post('/send-raw-operation')
-  async sendRawOperation(
-    @Headers('authorization') authHeader: string,
-    @Body('contractAddress') contractAddress: string,
-    @Body('contractName') contractName: string,
-    @Body('functionName') functionName: string,
-    @Body('args') args: any[],
-  ) {
-    if (!authHeader) {
-      throw new BadRequestException('Authorization Bearer token is required');
-    }
-    return await this.operationSenderService.executeEOA(authHeader, args, contractName, contractAddress, functionName);
-  }
 
   @Post('/read-contract')
   async readContract(

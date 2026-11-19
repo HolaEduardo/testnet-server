@@ -219,3 +219,5 @@ contract LinealDex is ReentrancyGuard {
         timestamp = block.timestamp;
     }
 }
+
+/// @notice Low Life, High Tech - Todos los derechos reservados.

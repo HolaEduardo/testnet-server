@@ -72,20 +72,28 @@ Linear Protocol es **el Sustrato de Verdad** (la capa sobre la cual todo lo dem�
 
 ```
                         ╔════════════════════════╗
-                        ║  CAPA 4: LINEAR       ║
-                        ║  ECONOMY              ║
-                        ║  (Verdad del Valor)   ║
+                        ║  CAPA 4: LINEAL        ║
+                        ║  CITIZENS              ║
+                        ║  (Verdad del personas) ║
                         ╚════════════════════════╝
+                     ╔════════════════════════════╗
+                     ║ CAPA 3: LINEAL TRANSACTION ║
+                     ║  (Verdad de las valor)     ║
+                     ╚════════════════════════════╝
                     ╔══════════════════════════════╗
-                    ║  CAPA 3: LINEAR CITIZEN     ║
-                    ║  (Verdad de las Personas)    ║
+                    ║  CAPA 3: LINEAL BANK         ║
+                    ║  (Verdad de las valor)       ║
                     ╚══════════════════════════════╝
-                ╔══════════════════════════════════════╗
-                ║  CAPA 2: LINEAR ORIGIN               ║
-                ║  (Verdad de los Intercambios)        ║
-                ╚══════════════════════════════════════╝
+                 ╔════════════════════════════════════╗
+                 ║ CAPA 2: LINEAL INSTITUTION         ║
+                 ║ (Verdad de las organizaciones)     ║
+                 ╚════════════════════════════════════╝
+                 ╔══════════════════════════════════════╗
+                 ║  CAPA 2: LINEAL KERNEL               ║
+                 ║  (Verdad de los Intercambios)        ║
+                 ╚══════════════════════════════════════╝
             ╔══════════════════════════════════════════════╗
-            ║  CAPA 1: LINEAR QUORUM (BASE)               ║
+            ║  CAPA 1: LINEAR QUORUM (BASE)                ║
             ║  (Mecanismo: "Esto ocurrió, nadie lo alteró")║
             ╚══════════════════════════════════════════════╝
 ```
@@ -119,15 +127,20 @@ Linear Protocol es **el Sustrato de Verdad** (la capa sobre la cual todo lo dem�
 
 ---
 
-## CAPA 2: LINEAR ORIGIN (VERDAD COMERCIAL)
+## CAPA 2: LINEAR KERNEL (VERDAD COMERCIAL)
 
 **Pregunta que responde:** *"¿Este intercambio comercial es legítimo?"*
 
 **Qué valida:**
-- **Facturas:** ¿Esta factura fue emitida realmente?
+- **Instituciones**: Quienes pueden comerciar?
 - **Contratos:** ¿Este contrato fue firmado por ambas partes?
 - **Órdenes de Compra:** ¿Esta orden fue aprobada?
 - **Acuerdos:** ¿Este acuerdo fue ratificado?
+**Problema que resuelve:**
+
+## CAPA 2: LINEAR INSTITUTION (VERDAD COMERCIAL)
+
+**Pregunta que responde:** *"¿Este intercambio comercial es legítimo?"*
 
 **Problema que resuelve:**
 
@@ -152,7 +165,7 @@ Solución Linear Origin:
 ```
 Empresa A emite factura a Empresa B por $10,000
   ↓
-Factura se ancla en Linear Origin
+Factura se ancla en Linear Transaction
   ↓
 Hash: 0xabc123... registrado en blockchain
   ↓

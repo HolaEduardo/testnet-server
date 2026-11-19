@@ -28,24 +28,24 @@ export class WalletController {
 
 
   @Get('me')
-  async getWallet(@Headers('authorization') authHeader: string,
+  async getWallet(@Headers('q-user-token') authHeader: string,
   @Headers('q-institution-id') institutionId: string) {
     return  await this.walletService.userConnect(institutionId, authHeader, true);
   }
 
   @Get('server-identity')
-  async getServerIdentity(@Headers('authorization') authHeader: string) {
+  async getServerIdentity(@Headers('q-user-token') authHeader: string) {
     return await this.walletService.getServerWallet(true);
   }
 
   @Get('me-qorum')
-  async me(@Headers('authorization') authHeader: string) {
+  async me(@Headers('q-user-token') authHeader: string) {
     return await this.walletService.userConnectV2(authHeader, true)
   }
 
   @Post('sign-message')
   async signMessage(
-    @Headers('authorization') authHeader: string,
+    @Headers('q-user-token') authHeader: string,
     @Headers('q-institution-id') institutionId: string,
 
     @Body('message') message: string,
@@ -56,7 +56,7 @@ export class WalletController {
 
   @Post('sendTokenTransaction')
   async sendTokenTransaction(
-    @Headers('authorization') authHeader: string,
+    @Headers('q-user-token') authHeader: string,
     @Headers('q-institution-id') institutionId: string,
     @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
@@ -89,7 +89,7 @@ export class WalletController {
    */
   @Post('sendTokenTransactionEOA')
   async sendTokenTransactionEOA(
-    @Headers('authorization') authHeader: string,
+    @Headers('q-user-token') authHeader: string,
     @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
     const wallet = await this.walletService.userConnectWithEoa(authHeader);
