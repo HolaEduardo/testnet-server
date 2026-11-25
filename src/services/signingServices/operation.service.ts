@@ -1,7 +1,7 @@
-import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
-import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import {ConnectedEoaWallet, ConnectedWallet} from '../../interfaces/wallet.interface';
+import {forwardRef, Inject, Injectable, Logger} from '@nestjs/common';
 import {WalletService} from '../walletServices/wallet.service';
-import { type Abi, encodeFunctionData, type Hex } from 'viem';
+import {encodeFunctionData, type Hex} from 'viem';
 import ArtifactsService from '../artifactServices/artifacts.service';
 
 export interface UserOpReceipt {
@@ -31,7 +31,6 @@ export class OperationService {
     });
 
 
-    // Esperar confirmación con polling
     const TIMEOUT_MS = 180000;
     const POLL_INTERVAL_MS = 2000;
     const startTime = Date.now();
@@ -68,8 +67,6 @@ export class OperationService {
 
   }
 
-
-
   async sendServerOperations(allCalls: any[] = [], wallet: ConnectedWallet | any) {
     const userOpHash = await wallet.bundlerClient.sendUserOperation({
       account: wallet.smartAccount,
@@ -79,58 +76,6 @@ export class OperationService {
     return await wallet.bundlerClient.waitForUserOperationReceipt({
       hash: userOpHash,
     });
-  }
-
-  /**
-   * Envía las llamadas directamente como transacciones EOA (sin bundler/UserOp).
-   * Requiere que `wallet.walletClient` esté configurado con `wallet.account` (viem Account/EOA).
-   * Ejecuta las calls secuencialmente y espera cada receipt antes de la siguiente,
-   * para evitar problemas de nonce en paralelo.
-   */
-  async sendEOAOperations(
-    wallet: ConnectedEoaWallet,
-    allCalls: { to: Hex; data: Hex; value?: bigint }[] = [],
-  ) {
-    const receipts: { transactionHash: Hex }[] = [];
-
-    for (const call of allCalls) {
-      const txHash = await wallet.walletClient.sendTransaction({
-        account: wallet.eoaAccount,
-        to: call.to,
-        data: call.data,
-        value: call.value ?? 0n,
-        chain: undefined,
-      });
-
-      const receipt = await wallet.publicClient.waitForTransactionReceipt({
-        hash: txHash,
-      });
-
-      if (receipt.status !== 'success') {
-        throw new Error(`EOA tx ${txHash} revertida (status: ${receipt.status})`);
-      }
-
-      this.logger.log(`Confirmed in tx: ${receipt.transactionHash}`);
-      receipts.push({ transactionHash: receipt.transactionHash });
-    }
-
-    // Mantenemos la forma de UserOpReceipt para no romper a quien consuma execute()
-    return { receipt: receipts[receipts.length - 1] };
-  }
-
-  async readState(authHeader: string, args: any, contractName: string, contractAddress: any, functionName?: string) {
-    const wallet = await this.walletService.userConnectWithEoa(authHeader);
-    const artifact = await this.artifactsService.getArtifactByName(contractName);
-    const response = await  wallet.publicClient.readContract({
-      address: contractAddress as `0x${string}`,
-      abi: artifact.abi,
-      functionName: functionName,
-      args: args,
-    });
-
-    const bigint = this.serializeBigInt(response);
-    return bigint;
-
   }
 
   private serializeBigInt(value: unknown): unknown {
@@ -151,7 +96,14 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async execute(institutionId: string, apiKey: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async execute(
+                authHeader: string ,
+                args: any[],
+                contractName: string,
+                contractAddress: any,
+                operationName?: string,
+                bundlerUrl?: string | undefined
+  ) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -162,10 +114,11 @@ export class OperationService {
         args: args,
         value: 0n,
       }];
-
-      const wallet = await this.walletService.userConnect(institutionId, authHeader);
-      const microServiceWallet = await this.walletService.userConnect(institutionId, apiKey);
-      const serverWallet = await this.walletService.getServerWallet();
+      let token: any = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+      token = token.split("_");
+      const wallet = await this.walletService.userConnect(token[0], token[1], false, bundlerUrl);
+      const microServiceWallet = await this.walletService.userConnect(token[0], token[2], false, bundlerUrl);
+      const serverWallet = await this.walletService.getServerWallet(token[0], bundlerUrl);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
         data: encodeFunctionData({
@@ -203,7 +156,7 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async executeOnlyServers(institutionId: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async executeOnlyServers(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string, bundlerUrl?: string | undefined) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -214,9 +167,10 @@ export class OperationService {
         args: args,
         value: 0n,
       }];
-
-      const wallet = await this.walletService.userConnect(institutionId, authHeader);
-      const serverWallet = await this.walletService.getServerWallet();
+      let token: any = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+      token = token.split("_");
+      const wallet = await this.walletService.userConnect(token[0], token[1], false, bundlerUrl);
+      const serverWallet = await this.walletService.getServerWallet(token[0], bundlerUrl);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
         data: encodeFunctionData({
@@ -229,7 +183,7 @@ export class OperationService {
 
       // Enviar UserOperation
       this.logger.log(
-        `📦 Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+        `Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
       );
 
       const receipt = await this.sendOperations(wallet, encodedCalls);
@@ -251,7 +205,52 @@ export class OperationService {
    * Ejecuta UserOperation directamente desde un servicio
    * Sin necesidad de pasar por el controller
    */
-  async executeTransaction(institutionId: string, authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
+  async executeTransaction(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string, bundlerUrl?: string | undefined) {
+   try {
+     const artifact = await this.artifactsService.getArtifactByName(contractName);
+
+     const calls = [{
+       to: contractAddress as `0x${string}`,
+       abi: artifact.abi,
+       functionName: operationName,
+       args: args,
+       value: 0n,
+     }];
+
+     let token: any = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+     token = token.split("_");
+     const wallet = await this.walletService.userConnect(token[0], token[1], false, bundlerUrl);
+     this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`, args, contractAddress, contractName);
+     const encodedCalls = calls.map((c) => ({
+       to: c.to,
+       data: encodeFunctionData({
+         abi: c.abi,
+         functionName: c.functionName,
+         args: c.args,
+       }),
+       value: c.value ? BigInt(c.value) : 0n,
+     }));
+
+     // Enviar UserOperation
+     this.logger.log(
+       `Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+     );
+
+     const receipt = await this.sendOperations(wallet, encodedCalls);
+     return [
+       receipt.receipt.transactionHash,
+     ];
+   } catch (error: unknown) {
+     const errorMessage =
+       error instanceof Error ? error.message : 'Unknown error';
+     const errorStack = error instanceof Error ? error.stack : undefined;
+     this.logger.error(errorMessage);
+     if (errorStack) this.logger.error(errorStack);
+     throw error;
+   }
+ }
+
+  async executeTransactionV2(authHeader: string , args: any[], contractName: string, contractAddress: any, operationName?: string) {
     try {
       const artifact = await this.artifactsService.getArtifactByName(contractName);
 
@@ -263,7 +262,9 @@ export class OperationService {
         value: 0n,
       }];
 
-      const wallet = await this.walletService.userConnect(institutionId, authHeader);
+      let token: any = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+      token = token.split("_");
+      const wallet = await this.walletService.userConnectV2(token[0], token[1], false);
       this.logger.log(`SmartAccount: ${wallet.smartAccount.address}`, args, contractAddress, contractName);
       const encodedCalls = calls.map((c) => ({
         to: c.to,
@@ -277,50 +278,13 @@ export class OperationService {
 
       // Enviar UserOperation
       this.logger.log(
-        `📦 Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
+        `Sending UserOp with ${encodedCalls.length} call(s)${operationName ? ` (${operationName})` : ''}...`,
       );
 
       const receipt = await this.sendOperations(wallet, encodedCalls);
       return [
       receipt.receipt.transactionHash,
       ];
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const errorStack = error instanceof Error ? error.stack : undefined;
-      this.logger.error(errorMessage);
-      if (errorStack) this.logger.error(errorStack);
-      throw error;
-    }
-  }
-
-  async executeEOA(authHeader: string, args: any[], contractName: string, contractAddress: any, functionName?: string) {
-    try {
-      const artifact = await this.artifactsService.getArtifactByName(contractName);
-
-      const wallet = await this.walletService.userConnectWithEoa(authHeader);
-      this.logger.log(`EOA: ${wallet.eoaAccount.address}`);
-
-      const data = encodeFunctionData({
-        abi: artifact.abi,
-        functionName: functionName,
-        args: args,
-      });
-
-      const calls = [{
-        to: contractAddress as `0x${string}`,
-        data,
-        value: 0n,
-      }];
-
-      this.logger.log(
-        `📦 Sending EOA tx${functionName ? ` (${functionName})` : ''}...`,
-      );
-
-      const result = await this.sendEOAOperations(wallet, calls);
-      return {
-        transactionHash: result.receipt.transactionHash,
-      };
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';

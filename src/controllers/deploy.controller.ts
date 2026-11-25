@@ -8,7 +8,6 @@ import {
 import { DeployContractService } from '../services/deployService/deploy-contract.service';
 import { endPoints } from '../config/config';
 import { WalletService } from '../services/walletServices/wallet.service';
-import { type Hex } from 'viem';
 
 const base = endPoints;
 
@@ -19,48 +18,20 @@ export class DeployController {
     private readonly walletService: WalletService,
   ) {}
 
-  /**
-   * POST /deploy/deploy-contract
-   * Despliegue directo vía EOA (sin multifirma).
-   * Body: { contractName: string, args: any[] }
-   */
-  @Post('/deploy-contract')
-  async deployContract(
+  @Post('/deploy')
+  async deployThroughLinealDeployer(
     @Headers('authorization') authHeader: string,
     @Body('contractName') contractName: string,
     @Body('args') args: any[],
+    @Body('saltSeed') saltSeed?: string,
+    @Body('bundler_url') bundlerUrl?: string | undefined,
   ) {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
     if (!contractName) throw new BadRequestException('contractName is required');
-
-    const wallet = await this.walletService.userConnectWithEoa(authHeader);
-    return await this.deployContractService.deployWithEoa(wallet, contractName, args ?? []);
-  }
-
-  /**
-   * POST /deploy/deploy-through-lineal-deployer
-   * Despliega un contrato a través del LinealDeployer (multifirma SmartAccount).
-   * Body: {
-   *   linealDeployerAddress: string,   // 0x... contrato LinealDeployer ya en chain
-   *   contractName: string,            // ej. "LinealInstitution"
-   *   args: any[],                     // args del constructor del contrato destino
-   *   saltSeed?: string,               // semilla para el salt CREATE2
-   * }
-   */
-  @Post('/deploy')
-  async deployThroughLinealDeployer(
-    @Headers('q-user-token') userToken: string,
-    @Headers('q-institution-id') institutionId: string,
-    @Body('contractName') contractName: string,
-    @Body('args') args: any[],
-    @Body('saltSeed') saltSeed?: string,
-  ) {
-    console.log(args);
-    if (!userToken) throw new BadRequestException('Authorization Bearer token is required');
-    if (!contractName) throw new BadRequestException('contractName is required');
-
-
-    const wallet = await this.walletService.userConnect(institutionId, userToken);
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
+    const wallet = await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,

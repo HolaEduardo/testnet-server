@@ -1,8 +1,7 @@
-import { Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
 import { WalletService } from '../services/walletServices/wallet.service';
 import { MessageSignerService } from '../services/signingServices/messageSigner.service';
 import { OperationService } from '../services/signingServices/operation.service';
-import { encodeFunctionData } from 'viem';
 
 const ERC20_TRANSFER_ABI = [
   {
@@ -25,44 +24,60 @@ export class WalletController {
     private readonly operationSenderService: OperationService,
   ) { }
 
-
-
   @Get('me')
-  async getWallet(@Headers('q-user-token') authHeader: string,
-  @Headers('q-institution-id') institutionId: string) {
-    return  await this.walletService.userConnect(institutionId, authHeader, true);
+  async getWallet(
+    @Headers('Authorization') authHeader: string,
+    @Body('bundler_url') bundlerUrl: string) {
+    if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
+    return await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
   }
 
   @Get('server-identity')
-  async getServerIdentity(@Headers('q-user-token') authHeader: string) {
-    return await this.walletService.getServerWallet(true);
+  async getServerIdentity(
+    @Headers('Authorization') authHeader: string,
+    @Body('bundler_url') bundlerUrl: string | undefined) {
+    if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
+    return await this.walletService.getServerWallet(institutionId, bundlerUrl);
   }
 
-  @Get('me-qorum')
-  async me(@Headers('q-user-token') authHeader: string) {
-    return await this.walletService.userConnectV2(authHeader, true)
+  @Get('v2/me')
+  async me(@Headers('authorization') authHeader: string) {
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    return await this.walletService.userConnectV2(institutionId, secret, true)
   }
 
   @Post('sign-message')
   async signMessage(
-    @Headers('q-user-token') authHeader: string,
-    @Headers('q-institution-id') institutionId: string,
-
+    @Headers('Authorization') authHeader: string,
     @Body('message') message: string,
+    @Body('bundler_url') bundlerUrl: string | undefined
   ) {
-    const token = authHeader.replace("Bearer ", "");
-    return await this.messageSignerService.signMessage(institutionId, token, message);
+    if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
+    const wallet = await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
+    return await this.messageSignerService.signMessage(institutionId, secret, message);
   }
 
   @Post('sendTokenTransaction')
   async sendTokenTransaction(
-    @Headers('q-user-token') authHeader: string,
-    @Headers('q-institution-id') institutionId: string,
+    @Headers('Authorization') authHeader: string,
+    @Headers('bundlerUrl') bundlerUrl: string,
     @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
   ) {
-    const wallet = await this.walletService.userConnect(institutionId, authHeader);
-
-    // Parsear amount evitando errores de punto flotante
+    if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
+    const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    const [institutionId, secret] = raw.split("_");
+    if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
+    const wallet = await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
     const parts = body.amount.split('.');
     const wholePart = parts[0] || '0';
     const decimalPart = (parts[1] || '').padEnd(body.decimals, '0').slice(0, body.decimals);
@@ -76,43 +91,6 @@ export class WalletController {
           abi: ERC20_TRANSFER_ABI as any,
           functionName: 'transfer',
           args: [body.to, amountInSmallestUnit],
-        },
-      ]
-    );
-
-    return JSON.stringify(receipt);
-  }
-
-  /**
-   * Igual que sendTokenTransaction, pero firma y envía como transacción EOA
-   * en vez de UserOperation (sin pasar por el bundler/smart account).
-   */
-  @Post('sendTokenTransactionEOA')
-  async sendTokenTransactionEOA(
-    @Headers('q-user-token') authHeader: string,
-    @Body() body: { to: string; amount: string; contractAddress: string; decimals: number },
-  ) {
-    const wallet = await this.walletService.userConnectWithEoa(authHeader);
-
-    // Parsear amount evitando errores de punto flotante
-    const parts = body.amount.split('.');
-    const wholePart = parts[0] || '0';
-    const decimalPart = (parts[1] || '').padEnd(  18, '0').slice(0, 18);
-    const amountInSmallestUnit = BigInt(wholePart + decimalPart);
-
-    const data = encodeFunctionData({
-      abi: ERC20_TRANSFER_ABI,
-      functionName: 'transfer',
-      args: [body.to as `0x${string}`, amountInSmallestUnit],
-    });
-
-    const receipt = await this.operationSenderService.sendEOAOperations(
-      wallet,
-      [
-        {
-          to: body.contractAddress as `0x${string}`,
-          data,
-          value: 0n,
         },
       ]
     );

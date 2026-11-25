@@ -1,17 +1,18 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
-import { Implementation, toMetaMaskSmartAccount } from '@metamask/smart-accounts-kit';
 import { createSmartAccountClient } from 'permissionless';
-import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
 import {
     Chain,
     createPublicClient,
     createWalletClient,
     formatEther,
     http,
-    keccak256,
     type PublicClient,
-    toHex,
 } from 'viem';
+import {
+    createBundlerClient,
+    createPaymasterClient,
+    toCoinbaseSmartAccount,
+} from 'viem/account-abstraction';
 import { privateKeyToAccount } from 'viem/accounts';
 import { baseSepolia } from 'viem/chains';
 import { ConnectedEoaWallet, ConnectedWallet } from '../../interfaces/wallet.interface';
@@ -21,174 +22,94 @@ import { scrypt, toUtf8Bytes, Wallet } from 'ethers';
 import ArtifactsService from '../artifactServices/artifacts.service';
 import { toSimpleSmartAccount } from 'permissionless/accounts';
 import { createPimlicoClient } from 'permissionless/clients/pimlico';
+import { PaymasterService } from './paymaster.service';
 
-const ENTRYPOINT = "0x0000000071727De22E5E9d8BAf0edAc6f37da032" as const;
-const ALTO_URL = "https://rfhfjvwuth.a.pinggy.link";
+const ENTRYPOINT = "0x433709009B8330FDa32311DF1C2AFA402eD8D009" as const;
+const RPC_URL = process.env.RPC_URL || "http://host.docker.internal:8545";
+const ALTO_URL = process.env.ALTO_URL || "http://host.docker.internal:3030/rpc";
 @Injectable()
 export class WalletService {
     private readonly logger = new Logger(WalletService.name);
-    private readonly PIMLICO_API_KEY = 'pim_7Ax7xD2ZgVQ7MKDmtLbiNF';
-    private readonly BUNDLER_URL = `https://api.pimlico.io/v2/84532/rpc?apikey=${this.PIMLICO_API_KEY}`;
 
     constructor(
-      @Inject(forwardRef(() => OperationService))
-      private readonly operationService: OperationService,
-      private readonly artifactsService: ArtifactsService,
-    ) {
+        @Inject(forwardRef(() => OperationService))
+        private readonly operationService: OperationService,
+        private readonly paymasterService: PaymasterService,
+    ) {}
 
+    public async getServerWallet(institutionId: string, bundlerUrl: string | undefined) {
+        const id = await machineId();
+        return  await this.userConnect(institutionId, id, true, bundlerUrl);
     }
-
-    public async getServerWallet(isMe = false) {
-            const id = await machineId();
-            return  await this.userConnect("qorum", id, isMe);
-    }
-    /**
-     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
-     */
 
     public async walletFromSecret(secret: string, salt: string): Promise<Wallet> {
         const key = await scrypt(
-          toUtf8Bytes(secret.normalize("NFKD")),
-          toUtf8Bytes(salt),
-          2 ** 17, // N: costo de CPU/memoria
-          8,       // r
-          1,       // p
-          32       // 32 bytes = clave privada
+            toUtf8Bytes(secret.normalize("NFKD")),
+            toUtf8Bytes(salt),
+            2 ** 17, // N: costo de CPU/memoria
+            8,       // r
+            1,       // p
+            32       // 32 bytes = clave privada
         );
         return new Wallet(key);
     }
 
-    /**
-     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
-     */
-    public async userConnectWithEoa(
-      tokenId: string, isMe: boolean = false,
-    ): Promise<ConnectedEoaWallet | any> {
-        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
-        const w = await this.walletFromSecret(token, "miapp-v1");
-
-        const account = privateKeyToAccount(w.privateKey as `0x${string}`);
-
-        this.logger.debug(`Connecting to Web3Auth with token length: ${token.length}`);
-
-        const chain: Chain = {
-            id: 1312, // OJO: además pusiste id: 1, pero tu chainId real es 1312 según tu genesis.json
-            name: 'Lineal Qorum',
-            nativeCurrency: { name: 'Qorum', symbol: 'QRM', decimals: 18 },
-            rpcUrls: {
-                default: {
-                    http: ['https://rpc.qorum.one'],
-                },
-            },
-        };
-
-        const walletClient = createWalletClient({
-            account: account,
-            chain: chain,
-            transport: http("https://rpc.qorum.one"),
-        });
-
-        const publicClient = this._initCreatePublicClientQorum(chain);
-
-        const balance = await publicClient.getBalance({
-            address: account.address
-        });
-
-        if (isMe) {
-            return {
-                eoaAddress: account.address,
-                balance: formatEther(balance),
-            };
-        }
-
-        return {
-            publicClient: publicClient,
-            walletClient: walletClient,
-            eoaAccount: account,
-            eoaAddress: account.address,
-            chain: chain
-        };
-    }
-
-    /**
-     * Conecta una wallet de usuario usando un token JWT proporcionado externamente.
-     */
-
-    public async userConnect(
-      institutionId: string = "app-v2", tokenId: string, isMe: boolean = false
+    public async userConnect(institutionId: string, token: string, isMe: boolean = false, bundlerUrl: string | undefined
     ): Promise<ConnectedWallet | any> {
-
-        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
         const w = await this.walletFromSecret(token, institutionId);
-
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
-        console.log(account);
         const localPublicClient = this._initCreatePublicClient();
 
+        // La smart account se crea primero para poder pasarla al bundler client.
+        // viem calcula la dirección (counterfactual) y agrega factory/factoryData
+        // solo en la primera UserOperation, si la cuenta aún no está desplegada.
+        const smartAccount = await toCoinbaseSmartAccount({
+            client: localPublicClient,
+            owners: [account],
+            version: '1.1',
+        });
+
         const paymasterClient = createPaymasterClient({
-            transport: http(this.BUNDLER_URL),
+            transport: http(bundlerUrl),
         });
 
         const localBundlerClient = createBundlerClient({
+            account: smartAccount,
             client: localPublicClient,
-            transport: http(this.BUNDLER_URL),
+            transport: http(bundlerUrl),
             chain: baseSepolia,
             paymaster: paymasterClient,
         });
+
         const localWalletClient = createWalletClient({
             account: account,
             chain: baseSepolia,
             transport: http()
         });
 
-        const salt = keccak256(toHex(account.address));
+        const address = smartAccount.address;
 
-        const counterfactualSmartAccount = await toMetaMaskSmartAccount({
-            client: localPublicClient,
-            implementation: Implementation.Hybrid,
-            deployParams: [account.address, [], [], []],
-            deploySalt: salt,
-            signer: { account: account },
-        });
-
-        const address = counterfactualSmartAccount.address;
-
-        const code = (await localPublicClient.getCode({
-            address: address,
-        })) as `0x${string}`;
-
-        const isCurrentlyDeployed = code && code !== '0x';
-
-        let finalSmartAccount;
-        if (isCurrentlyDeployed) {
-            finalSmartAccount = await toMetaMaskSmartAccount({
-                client: localPublicClient,
-                implementation: Implementation.Hybrid,
-                address: address,
-                signer: { account: account },
-            });
-        } else {
-            finalSmartAccount = counterfactualSmartAccount;
-        }
+        // isDeployed es una función async: hay que llamarla con await.
+        const isCurrentlyDeployed = await smartAccount.isDeployed();
 
         const balance = await localPublicClient.getBalance({ address });
         const ethBalance = formatEther(balance);
 
         const connectedWallet: ConnectedWallet = {
-            smartAccount: finalSmartAccount,
+            smartAccount: smartAccount,
             publicClient: localPublicClient,
             bundlerClient: localBundlerClient,
             walletClient: localWalletClient,
             eoaAccount: account,
             eoaAddress: account.address,
-            smartAccountAddress: finalSmartAccount.address,
+            smartAccountAddress: address,
             ethBalance: ethBalance
         };
 
-        if (!finalSmartAccount.isDeployed) {
+        if (!isCurrentlyDeployed) {
             const allCalls = [
                 {
-                    to: finalSmartAccount.address,
+                    to: address,
                     data: '0x' as `0x${string}`,
                     value: 0n,
                 },
@@ -199,35 +120,44 @@ export class WalletService {
         if (isMe) {
             return {
                 soulWallet: account.address,
-                smartAccountAddress: finalSmartAccount.address,
+                smartAccountAddress: address,
             };
         }
         return connectedWallet;
     }
 
     public async userConnectV2(
-      tokenId: string, isMe: boolean = false,
+        institutionId: string, tokenId: string, isMe: boolean = false,
     ): Promise<any> {
 
-        let token = tokenId.replace("Bearer ", "").trim().replace(/\s+/g, '');
-        const w = await this.walletFromSecret(token, "miapp-v1");
+        const w = await this.walletFromSecret(tokenId, institutionId);
 
         const account = privateKeyToAccount(w.privateKey as `0x${string}`);
-        const publicClient = this._initCreatePublicClient();
-        const artifact = await this.artifactsService.getArtifactByName("EntryPoint");
 
-        const paymasterClient = createPaymasterClient({
-            transport: http("https://nomos.qorum.one/paymaster"),
-        });
+        const localChain: Chain = {
+            id: 1312,
+            name: 'Lineal Qorum',
+            nativeCurrency: { name: 'Qorum', symbol: 'QRM', decimals: 18 },
+            rpcUrls: {
+                default: { http: [RPC_URL] },
+            },
+        };
+
+        const publicClient = createPublicClient({
+            chain: localChain,
+            transport: http(RPC_URL),
+        }) as PublicClient;
+
         const pimlicoClient = createPimlicoClient({
             transport: http(ALTO_URL),
-            entryPoint: { address: ENTRYPOINT, version: "0.7" },
+            entryPoint: { address: ENTRYPOINT, version: "0.8" },
         });
 
         const smartAccount = await toSimpleSmartAccount({
-            client: publicClient,                      // cliente de Qorum
+            client: publicClient,
             owner: account,
-            factoryAddress: "0x07Da29A437eD96f95c571FB6ffC02948773008C6" as `0x${string}`,
+            factoryAddress: "0xAD07bbb7bEA77E323C838481F668d22864e9F66E" as `0x${string}`,
+            entryPoint: { address: ENTRYPOINT, version: "0.8" },
         });
 
         console.log(smartAccount.address);
@@ -235,9 +165,26 @@ export class WalletService {
         const bundlerClient = createSmartAccountClient({
             account: smartAccount,
             client: publicClient,
-            bundlerTransport: http("https://rfhfjvwuth.a.pinggy.link"),
-            chain: baseSepolia,
-            paymaster: paymasterClient,
+            bundlerTransport: http(ALTO_URL),
+            chain: localChain,
+            paymaster: {
+                getPaymasterStubData: async (userOperation) => {
+                    const res = await this.paymasterService.getStubData(userOperation);
+                    return {
+                        ...res,
+                        paymasterVerificationGasLimit: BigInt(res.paymasterVerificationGasLimit),
+                        paymasterPostOpGasLimit: BigInt(res.paymasterPostOpGasLimit),
+                    };
+                },
+                getPaymasterData: async (userOperation) => {
+                    const res = await this.paymasterService.getData(userOperation);
+                    return {
+                        ...res,
+                        paymasterVerificationGasLimit: BigInt(res.paymasterVerificationGasLimit),
+                        paymasterPostOpGasLimit: BigInt(res.paymasterPostOpGasLimit),
+                    };
+                },
+            },
             userOperation: {
                 estimateFeesPerGas: async () => {
                     const r = await pimlicoClient.getUserOperationGasPrice();

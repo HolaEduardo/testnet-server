@@ -3,71 +3,91 @@ import { OperationService } from '../services/signingServices/operation.service'
 
 @Controller('/operation')
 export class InstitutionalController {
-
-  constructor(
-    private readonly operationSenderService: OperationService
-  ) { }
+  constructor(private readonly operationSenderService: OperationService) { }
 
   @Post('/only-qorum')
   async sendInstitutionalOperation(
-    @Headers('q-user-token') userToken: string,
-    @Headers('q-server-token') serverToken: string,
-    @Headers('q-institution-id') institutionId: string,
-    @Body('contractAddress') contractAddress: string,
-    @Body('contractName') contractName: string,
-    @Body('functionName') functionName: string,
-    @Body('args') args: any[],
+      @Headers('authorization') authorization: string,
+      @Body('contractAddress') contractAddress: string,
+      @Body('contractName') contractName: string,
+      @Body('functionName') functionName: string,
+      @Body('args') args: any[],
+      @Body('bundler_url') bundlerUrl?: string | undefined,
   ) {
-    if (!userToken) {
+    if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.execute(institutionId, serverToken, userToken, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.execute(authorization, args, contractName, contractAddress, functionName, bundlerUrl);
   }
 
   @Post('/only-servers')
   async sendOnlyServers(
-    @Headers('q-server-token') serverToken: string,
-    @Headers('q-institution-id') institutionId: string,
-    @Body('contractAddress') contractAddress: string,
-    @Body('contractName') contractName: string,
-    @Body('functionName') functionName: string,
-    @Body('args') args: any[],
+      @Headers('authorization') authorization: string,
+      @Body('contractAddress') contractAddress: string,
+      @Body('contractName') contractName: string,
+      @Body('functionName') functionName: string,
+      @Body('args') args: any[],
+      @Body('bundler_url') bundlerUrl?: string | undefined,
   ) {
-    if (!serverToken) {
+    if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.executeOnlyServers(institutionId, serverToken, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.executeOnlyServers(authorization, args, contractName, contractAddress, functionName, bundlerUrl);
   }
 
-  @Post('/userOperation')
+  @Post('/user-operation')
   async userOperation(
-    @Headers('q-server-token') serverToken: string,
-    @Headers('q-institution-id') institutionId: string,
+    @Headers('authorization') authorization: string,
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
     @Body('args') args: any[],
   ) {
-    if (!serverToken) {
+    if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.executeTransaction(institutionId, serverToken, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.executeTransactionV2(authorization, args, contractName, contractAddress, functionName);
   }
 
+  @Post('/v2/only-qorum')
+  async sendInstitutionalOperationV2(
+      @Headers('authorization') authorization: string,
+      @Body('contractAddress') contractAddress: string,
+      @Body('contractName') contractName: string,
+      @Body('functionName') functionName: string,
+      @Body('args') args: any[],
+  ) {
+    if (!authorization) {
+      throw new BadRequestException('Authorization Bearer token is required');
+    }
+    return await this.operationSenderService.executeTransactionV2(authorization, args, contractName, contractAddress, functionName);
+  }
 
+  @Post('/v2/only-servers')
+  async sendOnlyServersV2(
+      @Headers('authorization') authorization: string,
+      @Body('contractAddress') contractAddress: string,
+      @Body('contractName') contractName: string,
+      @Body('functionName') functionName: string,
+      @Body('args') args: any[],
+  ) {
+    if (!authorization) {
+      throw new BadRequestException('Authorization Bearer token is required');
+    }
+    return await this.operationSenderService.executeTransactionV2(authorization, args, contractName, contractAddress, functionName);
+  }
 
-  @Post('/read-contract')
-  async readContract(
-    @Headers('authorization') authHeader: string,
+  @Post('/v2/user-operation')
+  async userOperationV2(
+    @Headers('authorization') authorization: string,
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
     @Body('args') args: any[],
   ) {
-    if (!authHeader) {
+    if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.readState(authHeader, args, contractName, contractAddress, functionName);
+    return await this.operationSenderService.executeTransactionV2(authorization, args, contractName, contractAddress, functionName);
   }
-
 }

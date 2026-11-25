@@ -1,32 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { parseEther, recoverMessageAddress } from 'viem';
+import { parseEther } from 'viem';
 import {WalletService} from '../walletServices/wallet.service';
 import { OperationService } from './operation.service';
-const ERC20_TRANSFER_ABI = [
-  {
-    name: 'transfer',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
-      { name: 'to', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-    ],
-    outputs: [{ name: '', type: 'bool' }],
-  },
-] as const;
 
 export interface Endorsement {
   wallet: string;
   signature: string;
 }
 
-export interface EndorseResult {
-  contentId: string;
-  message: string;
-  endorsement: Endorsement;
-}
-
-// Monto fijo: 0.1 ETH (en wei)
 const FIXED_AMOUNT_ETH = '0.1';
 const FIXED_VALUE = parseEther(FIXED_AMOUNT_ETH);
 @Injectable()
@@ -36,11 +17,10 @@ export class MessageSignerService {
   constructor(private walletService: WalletService,
   private readonly operationSenderService: OperationService) {}
   async signMessage(
-    institutionId: string,
-    tokenId: string,
+    authHeader: string,
     message: string | Record<string, any>,
+    bundlerUrl: string | undefined
   ): Promise<{ signature: string; receipt: any; sender: string; recipient: string }> {
-    // El mensaje puede llegar como string JSON o como objeto
     const messageObj: Record<string, any> =
       typeof message === 'string' ? JSON.parse(message) : message;
 
@@ -51,18 +31,19 @@ export class MessageSignerService {
 
     const messageText =
       typeof message === 'string' ? message : JSON.stringify(message);
-
-    const eoaWallet = await this.walletService.userConnect(institutionId, tokenId);
+    let token: any = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
+    token = token.split("_");
+    const eoaWallet = await this.walletService.userConnect(token[0], token [1], false, bundlerUrl);
 
     if (eoaWallet.eoaAccount.address.toLowerCase() === recipient.toLowerCase()) {
       throw new Error('El autor no puede enviarse ETH a sí mismo');
     }
 
     this.logger.log(
-      `💸 Sending ${FIXED_AMOUNT_ETH} ETH from ${eoaWallet.eoaAccount.address} to ${recipient}`,
+      `Sending ${FIXED_AMOUNT_ETH} ETH from ${eoaWallet.eoaAccount.address} to ${recipient}`,
     );
 
-    const receipt = await this.operationSenderService.sendEOAOperations(eoaWallet, [
+    const receipt = await this.operationSenderService.sendOperations(eoaWallet, [
       { to: recipient as `0x${string}`, data: '0x', value: FIXED_VALUE },
     ]);
 
@@ -77,24 +58,6 @@ export class MessageSignerService {
       sender: eoaWallet.eoaAccount.address,
       recipient,
     };
-  }
-  /**
-   * Verifies that a signature was produced by the given address over the given message.
-   * Uses ECDSA recovery — valid for EOA-backed SmartAccounts.
-   */
-  async verifyMessage(address: string, message: string, signature: string): Promise<{ isValid: boolean; recoveredAddress: string }> {
-    this.logger.log(`🔍 Verifying signature for address: ${address}`);
-
-    const recoveredAddress = await recoverMessageAddress({
-      message,
-      signature: signature as `0x${string}`,
-    });
-
-    const isValid = recoveredAddress.toLowerCase() === address.toLowerCase();
-
-    this.logger.log(isValid ? `✅ Signature valid — recovered: ${recoveredAddress}` : `❌ Signature invalid — recovered: ${recoveredAddress}`);
-
-    return { isValid, recoveredAddress };
   }
 }
 

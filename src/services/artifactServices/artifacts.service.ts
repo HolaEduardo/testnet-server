@@ -47,7 +47,7 @@ class ArtifactsService implements OnModuleInit {
         await this._addArtifactToList(this.artifactList[i].name);
       } catch (error) {
         this.logger.warn(
-          `Could not load artifact ${this.artifactList[i].name}: ${error.message}`,
+          `Could not load artifact ${this.artifactList[i].name}: ${(error as Error).message}`,
         );
       }
     }
@@ -93,7 +93,7 @@ class ArtifactsService implements OnModuleInit {
       };
     } catch (error) {
       throw new Error(
-        `Failed to load artifact for ${contractName} at ${artifactPath}: ${error.message}`,
+        `Failed to load artifact for ${contractName} at ${artifactPath}: ${(error as Error).message}`,
       );
     }
   }

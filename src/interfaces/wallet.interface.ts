@@ -3,14 +3,11 @@ import {
   type EOAAccount,
   type WalletClient,
 } from '../types/wallet.types';
-import {
-  Implementation,
-  ToMetaMaskSmartAccountReturnType,
-} from '@metamask/smart-accounts-kit';
 import { PublicClient } from 'viem';
+import { SmartAccount } from 'viem/account-abstraction';
 
 export interface ConnectedWallet {
-  smartAccount: ToMetaMaskSmartAccountReturnType<Implementation.Hybrid>;
+  smartAccount: SmartAccount;
   eoaAccount: EOAAccount;
   publicClient: PublicClient;
   walletClient: WalletClient;

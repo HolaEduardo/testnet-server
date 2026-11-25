@@ -2,12 +2,10 @@ import { Module } from '@nestjs/common';
 import { DeployController } from './controllers/deploy.controller';
 import { OperationService } from './services/signingServices/operation.service';
 import ArtifactsService from './services/artifactServices/artifacts.service';
-import {SignerService} from "./services/signingServices/signer.service";
-import {CallsService} from "./services/artifactServices/callService";
-import {WalletService} from './services/walletServices/wallet.service';
-import {WalletController} from "./controllers/walletController.controller";
+import { WalletService } from './services/walletServices/wallet.service';
+import { WalletController } from "./controllers/walletController.controller";
 import { MessageSignerService } from './services/signingServices/messageSigner.service';
-import {InstitutionalController} from "./controllers/operationController.controller";
+import { InstitutionalController } from "./controllers/operationController.controller";
 import { DeployContractService } from './services/deployService/deploy-contract.service';
 import { PaymasterController } from './controllers/paymaster.controller';
 import { PaymasterService } from './services/walletServices/paymaster.service';
@@ -16,16 +14,14 @@ import { PaymasterService } from './services/walletServices/paymaster.service';
   imports: [],
   controllers: [
     DeployController,
-      WalletController,
+    WalletController,
     InstitutionalController,
     PaymasterController
   ],
   providers: [
     WalletService,
-    CallsService,
     PaymasterService,
     ArtifactsService,
-    SignerService,
     DeployContractService,
     OperationService,
     MessageSignerService,
