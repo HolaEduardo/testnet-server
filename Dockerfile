@@ -1,22 +1,28 @@
 # --- STAGE 1: BUILD ---
-FROM node:22-alpine AS builder
+FROM node:22-slim AS builder
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 ENV NODE_OPTIONS="--max-old-space-size=2048"
+RUN npm install
 RUN npx nest build
 
-# --- STAGE 2: RUNTIME ---
-FROM node:22-alpine AS node-service
+# --- STAGE 2: DEPENDENCIAS DE PRODUCCIÓN ---
+FROM node:22-slim AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# --- STAGE 3: RUNTIME (sin shell) ---
+FROM gcr.io/distroless/nodejs22-debian12:nonroot AS node-service
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install --omit=dev
+COPY --from=deps    /app/node_modules ./node_modules
+COPY --from=builder /app/dist         ./dist
+COPY package.json ./
 
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/artifacts ./artifacts
-
-CMD ["node", "dist/src/main.js"]
+# La imagen ya tiene "node" como entrypoint
+CMD ["dist/src/main.js"]

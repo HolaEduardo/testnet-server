@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
-import { WalletService } from '../services/walletServices/wallet.service';
-import { MessageSignerService } from '../services/signingServices/messageSigner.service';
-import { OperationService } from '../services/signingServices/operation.service';
+import { WalletService } from '@linealqorum/nestjs/dist/services/wallet/wallet.service';
+import { MessageSignerService } from '@linealqorum/nestjs/dist/services/signing/messageSigner.service';
+import { OperationService } from '@linealqorum/nestjs/dist/services/signing/operation.service';
 
 const ERC20_TRANSFER_ABI = [
   {

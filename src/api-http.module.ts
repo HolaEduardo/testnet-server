@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
+import  ArtifactsService  from '@linealqorum/nestjs/dist/services/artifact/artifacts.service';
 import { DeployController } from './controllers/deploy.controller';
-import { OperationService } from './services/signingServices/operation.service';
-import ArtifactsService from './services/artifactServices/artifacts.service';
-import { WalletService } from './services/walletServices/wallet.service';
 import { WalletController } from "./controllers/walletController.controller";
-import { MessageSignerService } from './services/signingServices/messageSigner.service';
 import { InstitutionalController } from "./controllers/operationController.controller";
-import { DeployContractService } from './services/deployService/deploy-contract.service';
 import { PaymasterController } from './controllers/paymaster.controller';
-import { PaymasterService } from './services/walletServices/paymaster.service';
+import { PaymasterService } from '@linealqorum/nestjs/dist/services/wallet/paymaster.service';
+import { WalletService } from '@linealqorum/nestjs/dist/services/wallet/wallet.service';
+import { DeployContractService } from '@linealqorum/nestjs/dist/services/deploy/deploy-contract.service';
+import { OperationService } from '@linealqorum/nestjs/dist/services/signing/operation.service';
+import { MessageSignerService } from '@linealqorum/nestjs/dist/services/signing/messageSigner.service';
 
 @Module({
   imports: [],

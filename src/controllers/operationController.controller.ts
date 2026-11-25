@@ -1,5 +1,5 @@
 import { Controller, Post, Body, Headers, BadRequestException } from '@nestjs/common';
-import { OperationService } from '../services/signingServices/operation.service';
+import { OperationService } from '@linealqorum/nestjs/dist/services/signing/operation.service';
 
 @Controller('/operation')
 export class InstitutionalController {

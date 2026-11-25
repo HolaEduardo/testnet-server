@@ -1,6 +1,6 @@
 import { Body, Controller, Headers, HttpException, Post } from '@nestjs/common';
 import { timingSafeEqual } from 'crypto';
-import { PaymasterService } from '../services/walletServices/paymaster.service';
+import { PaymasterService } from '@linealqorum/nestjs/dist/services/wallet/paymaster.service';
 
 @Controller('paymaster')
 export class PaymasterController {
@@ -13,8 +13,6 @@ export class PaymasterController {
 
     try {
       const [userOp, entryPoint, chainIdHex] = body.params ?? [];
-
-      console.log(entryPoint);
 
       let result: unknown;
       switch (body.method) {
