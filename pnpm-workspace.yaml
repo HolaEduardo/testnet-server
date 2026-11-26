@@ -1,4 +1,0 @@
-allowBuilds:
-  esbuild: false
-  protobufjs: false
-  tiny-secp256k1: false
