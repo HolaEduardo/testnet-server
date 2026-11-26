@@ -1,0 +1,51 @@
+services:
+  demos:
+    build: .
+    image: lineal-qorum-signer:latest
+    ports:
+      - "4000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - PORT=3000
+      - DEBUG=${DEBUG:-false}
+    restart: unless-stopped
+
+  nomos:
+    image: lineal-qorum-signer:latest
+    ports:
+      - "4001:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - PORT=3000
+      - DEBUG=${DEBUG:-false}
+    restart: unless-stopped
+    depends_on:
+      - demos
+
+  kritos:
+    image: lineal-qorum-signer:latest
+    ports:
+      - "4002:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - PORT=3000
+      - DEBUG=${DEBUG:-false}
+    restart: unless-stopped
+    depends_on:
+      - demos
+
+  ekklesia:
+    image: lineal-qorum-signer:latest
+    ports:
+      - "4003:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - PORT=3000
+      - DEBUG=${DEBUG:-false}
+    restart: unless-stopped
+    depends_on:
+      - demos
