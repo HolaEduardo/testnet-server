@@ -21,7 +21,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@linealqorum/nestjs": "^0.0.9",
+    "@linealqorum/nestjs": "^0.1.0",
     "patch-package": "^8.0.1"
   },
   "jest": {
