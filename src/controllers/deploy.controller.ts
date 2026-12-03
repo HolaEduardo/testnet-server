@@ -23,15 +23,14 @@ export class DeployController {
     @Headers('authorization') authHeader: string,
     @Body('contractName') contractName: string,
     @Body('args') args: any[],
-    @Body('saltSeed') saltSeed?: string,
-    @Body('bundler_url') bundlerUrl?: string | undefined,
+    @Body('saltSeed') saltSeed?: string
   ) {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
     if (!contractName) throw new BadRequestException('contractName is required');
     const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
     const [institutionId, secret] = raw.split("_");
     if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
-    const wallet = await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
+    const wallet = await this.walletService.userConnectV2(institutionId, secret, false);
     return await this.deployContractService.deployThroughLinealDeployer(
       wallet,
       contractName,
