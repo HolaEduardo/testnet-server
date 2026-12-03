@@ -26,24 +26,23 @@ export class WalletController {
 
   @Get('me')
   async getWallet(
-    @Headers('Authorization') authHeader: string,
-    @Body('bundler_url') bundlerUrl: string) {
+    @Headers('Authorization') authHeader: string) {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
     const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
     const [institutionId, secret] = raw.split("_");
     if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
-    return await this.walletService.userConnect(institutionId, secret, false, bundlerUrl);
+    return await this.walletService.userConnectV2(institutionId, secret, true);
   }
 
   @Get('server-identity')
   async getServerIdentity(
-    @Headers('Authorization') authHeader: string,
-    @Body('bundler_url') bundlerUrl: string | undefined) {
+    @Headers('Authorization') authHeader: string
+  ) {
     if (!authHeader) throw new BadRequestException('Authorization Bearer token is required');
     const raw = authHeader.replace("Bearer ", "").trim().replace(/\s+/g, '');
     const [institutionId, secret] = raw.split("_");
     if (!institutionId || !secret) throw new BadRequestException('Invalid token format');
-    return await this.walletService.getServerWallet(institutionId, bundlerUrl);
+    return await this.walletService.getServerWallet(institutionId);
   }
 
   @Get('v2/me')

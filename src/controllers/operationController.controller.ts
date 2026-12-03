@@ -11,13 +11,12 @@ export class InstitutionalController {
       @Body('contractAddress') contractAddress: string,
       @Body('contractName') contractName: string,
       @Body('functionName') functionName: string,
-      @Body('args') args: any[],
-      @Body('bundler_url') bundlerUrl?: string | undefined,
+      @Body('args') args: any[]
   ) {
     if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.execute(authorization, args, contractName, contractAddress, functionName, bundlerUrl);
+    return await this.operationSenderService.execute(authorization, args, contractName, contractAddress, functionName);
   }
 
   @Post('/only-servers')
@@ -26,13 +25,12 @@ export class InstitutionalController {
       @Body('contractAddress') contractAddress: string,
       @Body('contractName') contractName: string,
       @Body('functionName') functionName: string,
-      @Body('args') args: any[],
-      @Body('bundler_url') bundlerUrl?: string | undefined,
+      @Body('args') args: any[]
   ) {
     if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
     }
-    return await this.operationSenderService.executeOnlyServers(authorization, args, contractName, contractAddress, functionName, bundlerUrl);
+    return await this.operationSenderService.executeOnlyServers(authorization, args, contractName, contractAddress, functionName);
   }
 
   @Post('/user-operation')
@@ -41,7 +39,7 @@ export class InstitutionalController {
     @Body('contractAddress') contractAddress: string,
     @Body('contractName') contractName: string,
     @Body('functionName') functionName: string,
-    @Body('args') args: any[],
+    @Body('args') args: any[]
   ) {
     if (!authorization) {
       throw new BadRequestException('Authorization Bearer token is required');
