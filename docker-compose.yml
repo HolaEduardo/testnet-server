@@ -3,7 +3,7 @@ services:
     build: .
     image: lineal-qorum-signer:latest
     ports:
-      - "3000:3000"
+      - "3000:4000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
